@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Comissions · Biblioteca de ícones</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;color:#252b2b;background:#f1f2f0;font:14px system-ui,sans-serif}
+    main{max-width:1100px;margin:auto;padding:35px 24px 64px}header{border-bottom:1px solid #cbd0cd;padding-bottom:24px}
+    h1{font-size:32px;letter-spacing:-1px;margin:8px 0}h2{font-size:18px;margin:0 0 14px}p{color:#697773;line-height:1.6}
+    .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.8px;color:#167b63;font-weight:700}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}input,button{font:inherit;border:1px solid #cbd0cd;background:#fff;color:inherit;border-radius:6px;padding:11px}
+    input{flex:1;min-width:160px}button{cursor:pointer}.group{margin-top:28px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px}
+    .tile{min-height:105px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;background:#e4e6e3;border:1px solid #d7dad6}
+    .tile:hover,.tile:focus-visible{background:#dce8df;outline:2px solid #167b63;outline-offset:-2px}.tile span{text-align:center;font-size:12px}.tile code{font-size:10px;color:#697773}
+    .dark{background:#112c35;color:#e9f4ef}.dark p,.dark .tile code{color:#b2c4c0}.dark .tile{background:#203b43;border-color:#34545b}.dark .tile:hover{background:#284841}.dark input,.dark button{background:#203b43;border-color:#34545b}
+    #message{min-height:22px;color:#167b63}
+  </style>
+</head>
+<body><main><header><div class="eyebrow">Comissions · Design system</div><h1>Biblioteca de ícones</h1><p>Ícones vetoriais monocromáticos, desenhados em uma grade de 24 × 24. Clique em um ícone para copiar seu SVG.</p><div class="controls"><input id="search" type="search" aria-label="Pesquisar ícones" placeholder="Pesquisar por nome ou ação"><button id="theme" type="button">Alternar tema</button></div></header><div id="message" role="status"></div><div id="gallery"></div></main>
+<script src="icons.js?v=1"></script>
+<script>
+  const lib=ComissionsIcons, gallery=document.getElementById('gallery'),search=document.getElementById('search'),message=document.getElementById('message');
+  function draw(){gallery.replaceChildren();const q=search.value.trim().toLowerCase();const groups=new Map();for(const icon of lib.catalog){if(q&&!((icon.id+' '+icon.label+' '+icon.group).toLowerCase().includes(q)))continue;if(!groups.has(icon.group))groups.set(icon.group,[]);groups.get(icon.group).push(icon);}
+    for(const [group,icons] of groups){const section=document.createElement('section');section.className='group';const h=document.createElement('h2');h.textContent=group;section.append(h);const grid=document.createElement('div');grid.className='grid';
+      for(const icon of icons){const b=document.createElement('button');b.type='button';b.className='tile';b.title='Copiar SVG: '+icon.label;b.innerHTML=lib.svg(icon.id,32);const label=document.createElement('span');label.textContent=icon.label;const code=document.createElement('code');code.textContent=icon.id;b.append(label,code);b.onclick=async()=>{try{await navigator.clipboard.writeText(lib.svg(icon.id,24).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));message.textContent='SVG copiado: '+icon.label;}catch(e){message.textContent='Não foi possível copiar automaticamente.';}};grid.append(b);}section.append(grid);gallery.append(section);}
+    if(!groups.size)gallery.textContent='Nenhum ícone encontrado.';
+  }
+  search.addEventListener('input',draw);document.getElementById('theme').onclick=()=>document.body.classList.toggle('dark');draw();
+</script></body></html>

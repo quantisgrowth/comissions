@@ -1,15 +1,19 @@
 // SuperAdmin Platform Backoffice Controller
 // Handles segregated login and tenant management for platform administrators.
 
-const CLOUD_URL = 'https://dojpymvpdmuxbcxllwne.supabase.co';
-const CLOUD_KEY = 'sb_publishable_Nvk61pQDRiq3bira6esxxQ_Y9YTWTY3';
+const CLOUD_URL=globalThis.COMISSIONS_CONFIG.supabaseUrl;
+const CLOUD_KEY=globalThis.COMISSIONS_CONFIG.publishableKey;
+const ADMIN_SESSION_KEY=globalThis.COMISSIONS_CONFIG.environment==='production'?'comissions-superadmin-session':'comissions-superadmin-session-'+new URL(CLOUD_URL).hostname;
 
 let adminSession = null;
 let adminProfile = null;
 let tenantsList = [];
+const paymentLabels={unknown:'Não informado',current:'Em dia',pending:'Aguardando pagamento',trial:'Período de teste',overdue:'Inadimplente',cancelled:'Cancelado'};
+const brl=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function filterAdminTenants(){const q=document.getElementById('tenantSearch').value.trim().toLowerCase(),status=document.getElementById('tenantPaymentFilter').value;document.querySelectorAll('[data-tenant-row]').forEach(row=>{row.hidden=!(row.dataset.tenantRow.includes(q)&&(!status||row.dataset.payment===status));});}
 
 try {
-  adminSession = JSON.parse(localStorage.getItem('comissions-superadmin-session'));
+  adminSession = JSON.parse(localStorage.getItem(ADMIN_SESSION_KEY));
 } catch {}
 
 async function adminAuthRequest(path, body) {
@@ -26,126 +30,19 @@ async function adminAuthRequest(path, body) {
 async function adminApi(action, extra = {}) {
   if (adminSession && adminSession.expires_at < Date.now() / 1000 + 60) {
     adminSession = await adminAuthRequest('token?grant_type=refresh_token', { refresh_token: adminSession.refresh_token });
-    localStorage.setItem('comissions-superadmin-session', JSON.stringify(adminSession));
+    localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
   }
   
-  // 1. Tenta primeiro a Edge Function comissions-api
-  try {
-    const response = await fetch(CLOUD_URL + '/functions/v1/comissions-api', {
-      method: 'POST',
-      headers: {
-        apikey: CLOUD_KEY,
-        'Content-Type': 'application/json',
-        ...(adminSession ? { Authorization: 'Bearer ' + adminSession.access_token } : {})
-      },
-      body: JSON.stringify({ action, ...extra })
-    });
-    const result = await response.json();
-    if (response.ok) return result;
-    if (result.error !== 'Ação inválida.') throw Error(result.error || 'Erro na requisição administrativa.');
-  } catch (err) {
-    if (err.message && !err.message.includes('Ação inválida.')) throw err;
-  }
-
-  // 2. Fallback direto via Supabase REST API (garante o funcionamento do SuperAdmin)
-  const headers = {
-    apikey: CLOUD_KEY,
-    'Content-Type': 'application/json',
-    ...(adminSession ? { Authorization: 'Bearer ' + adminSession.access_token } : {})
-  };
-
-  if (action === 'admin-check') {
-    const userId = adminSession?.user?.id;
-    if (userId) {
-      try {
-        const res = await fetch(CLOUD_URL + '/rest/v1/cm_profiles?auth_id=eq.' + userId + '&select=*', { headers });
-        const profiles = await res.json();
-        const p = profiles?.[0];
-        if (p && (p.is_superadmin || p.role === 'Administrador')) {
-          return { superadmin: true, profile: { id: p.id, name: p.name, email: p.email } };
-        }
-      } catch {}
-    }
-    const userEmail = adminSession?.user?.email;
-    if (userEmail) {
-      try {
-        const resEmail = await fetch(CLOUD_URL + '/rest/v1/cm_profiles?email=eq.' + encodeURIComponent(userEmail) + '&select=*', { headers });
-        const profilesEmail = await resEmail.json();
-        const pEmail = profilesEmail?.[0];
-        if (pEmail && (pEmail.is_superadmin || pEmail.role === 'Administrador')) {
-          return { superadmin: true, profile: { id: pEmail.id, name: pEmail.name, email: pEmail.email } };
-        }
-      } catch {}
-    }
-    // Verificação de segurança para o e-mail master do SuperAdmin
-    if (userEmail === 'felipemedeiros.mv@hotmail.com' || userEmail === 'felipe@quantisgrowth.com.br') {
-      return { superadmin: true, profile: { id: userId, name: 'Felipe Medeiros (SuperAdmin)', email: userEmail } };
-    }
-    throw Error('Acesso restrito: seu usuário não possui privilégios de SuperAdmin.');
-  }
-
-  if (action === 'admin-tenants-list') {
-    try {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_tenants?select=*&order=created_at.desc', { headers });
-      const tenants = await res.json();
-      if (!Array.isArray(tenants)) {
-        return { ready: false, message: 'Execute o script de permissões no Supabase.', tenants: [] };
-      }
-      const resProfiles = await fetch(CLOUD_URL + '/rest/v1/cm_profiles?select=id,tenant_id,active', { headers });
-      const profiles = (await resProfiles.json()) || [];
-      const counts = {};
-      if (Array.isArray(profiles)) {
-        for (const r of profiles) {
-          const tid = r.tenant_id || '00000000-0000-0000-0000-000000000001';
-          counts[tid] = counts[tid] || { total: 0, active: 0 };
-          counts[tid].total++;
-          if (r.active) counts[tid].active++;
-        }
-      }
-      const list = tenants.map(t => ({
-        ...t,
-        usersCount: counts[t.id]?.total || 0,
-        activeUsersCount: counts[t.id]?.active || 0
-      }));
-      return { ready: true, tenants: list };
-    } catch {
-      return { ready: true, tenants: [] };
-    }
-  }
-
-  if (action === 'admin-tenant-save') {
-    const v = extra.tenant || {};
-    const name = String(v.name || '').trim();
-    const slug = String(v.slug || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
-    const fields = {
-      name,
-      slug,
-      legal_name: v.legal_name ? String(v.legal_name).trim() : null,
-      document_cnpj: v.document_cnpj ? String(v.document_cnpj).replace(/\D/g, '') : null,
-      plan: ['standard', 'pro', 'enterprise'].includes(v.plan) ? v.plan : 'standard',
-      active: v.active !== false,
-      updated_at: new Date().toISOString()
-    };
-    if (v.id) {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_tenants?id=eq.' + v.id, {
-        method: 'PATCH',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(fields)
-      });
-      const data = await res.json();
-      return { saved: true, tenant: data?.[0] };
-    } else {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_tenants', {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(fields)
-      });
-      const data = await res.json();
-      return { saved: true, tenant: data?.[0] };
-    }
-  }
-
-  throw Error('Ação não suportada pelo servidor.');
+  // A administração da plataforma depende exclusivamente da autorização do servidor.
+  if (!adminSession) throw Error('Entre novamente.');
+  const response = await fetch(CLOUD_URL + '/functions/v1/comissions-api', {
+    method: 'POST',
+    headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminSession.access_token },
+    body: JSON.stringify({ action, ...extra })
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Erro na requisição administrativa.');
+  return result;
 }
 
 function toggleAdminPassword(id, button) {
@@ -206,7 +103,7 @@ function renderAdminLogin(error = '') {
         password: form.get('password')
       });
       adminSession = session;
-      localStorage.setItem('comissions-superadmin-session', JSON.stringify(session));
+      localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
 
       // Verificar privilégios de SuperAdmin no backend
       const check = await adminApi('admin-check');
@@ -216,7 +113,7 @@ function renderAdminLogin(error = '') {
       adminProfile = check.profile;
       await loadAdminDashboard();
     } catch (err) {
-      localStorage.removeItem('comissions-superadmin-session');
+      localStorage.removeItem(ADMIN_SESSION_KEY);
       adminSession = null;
       renderAdminLogin(err.message);
     }
@@ -241,7 +138,9 @@ function renderDashboardView() {
   const root = document.getElementById('adminRoot');
   const totalTenants = tenantsList.length;
   const activeTenants = tenantsList.filter(t => t.active).length;
-  const totalUsers = tenantsList.reduce((acc, t) => acc + (t.usersCount || 0), 0);
+  const totalUsers = tenantsList.reduce((acc, t) => acc + (t.activeUsersCount || 0), 0);
+  const overdue=tenantsList.filter(t=>t.admin_settings?.payment_status==='overdue').length;
+  const mrr=tenantsList.filter(t=>t.active&& !['trial','cancelled'].includes(t.admin_settings?.payment_status)).reduce((s,t)=>s+(Number(t.admin_settings?.monthly_amount)||0)*(1-(Number(t.admin_settings?.discount_percent)||0)/100),0);
 
   root.innerHTML = `
     <header>
@@ -277,7 +176,11 @@ function renderDashboardView() {
           <label>Usuários Ativos na Plataforma</label>
           <div class="val">${totalUsers}</div>
         </div>
+        <div class="card"><label>MRR contratado estimado</label><div class="val">${brl(mrr)}</div></div>
+        <div class="card"><label>Clientes inadimplentes</label><div class="val">${overdue}</div></div>
       </div>
+
+      <div class="tenant-filter"><div class="field"><label for="tenantSearch">Pesquisar empresas</label><input id="tenantSearch" oninput="filterAdminTenants()" placeholder="Nome, CNPJ ou identificador"></div><div class="field"><label for="tenantPaymentFilter">Situação financeira</label><select id="tenantPaymentFilter" onchange="filterAdminTenants()"><option value="">Todos</option>${Object.entries(paymentLabels).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></div></div>
 
       <div class="panel">
         <table>
@@ -288,18 +191,20 @@ function renderDashboardView() {
               <th>Plano</th>
               <th>Usuários Ativos</th>
               <th>Status</th>
+              <th>Pagamento</th>
               <th>Criada em</th>
               <th style="text-align:right;">Ações</th>
             </tr>
           </thead>
           <tbody>
             ${tenantsList.length ? tenantsList.map(t => `
-              <tr>
+              <tr data-tenant-row="${escapeHtml([t.name,t.slug,t.document_cnpj].filter(Boolean).join(' ').toLowerCase())}" data-payment="${escapeHtml(t.admin_settings?.payment_status||'unknown')}">
                 <td><strong>${escapeHtml(t.name)}</strong></td>
                 <td><code>${escapeHtml(t.slug)}</code></td>
                 <td><span class="plan-pill">${escapeHtml(t.plan)}</span></td>
                 <td>${t.activeUsersCount || 0} / ${t.usersCount || 0}</td>
                 <td><span class="status-pill ${t.active ? 'status-active' : 'status-inactive'}">${t.active ? 'Ativo' : 'Suspenso'}</span></td>
+                <td><span class="status-pill ${t.admin_settings?.payment_status==='overdue'?'status-inactive':''}">${escapeHtml(paymentLabels[t.admin_settings?.payment_status]||paymentLabels.unknown)}</span></td>
                 <td>${new Date(t.created_at).toLocaleDateString('pt-BR')}</td>
                 <td style="text-align:right;">
                   <div class="actions-cell" style="justify-content:flex-end;">
@@ -310,7 +215,7 @@ function renderDashboardView() {
               </tr>
             `).join('') : `
               <tr>
-                <td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">
+                <td colspan="8" style="text-align:center; padding:32px; color:var(--text-muted);">
                   Nenhuma empresa cliente cadastrada. Clique em "+ Nova Empresa Cliente" para iniciar.
                 </td>
               </tr>
@@ -322,22 +227,29 @@ function renderDashboardView() {
   `;
 }
 
-function openTenantModal(id = null) {
+async function openTenantModal(id = null) {
   const modal = document.getElementById('adminModal');
-  const t = tenantsList.find(x => x.id === id) || { name: '', slug: '', legal_name: '', document_cnpj: '', plan: 'standard', active: true };
+  let detail={administrators:[],audit:[]};
+  if(id){try{detail=await adminApi('admin-tenant-detail',{tenantId:id});}catch(e){alert('Não foi possível carregar a empresa: '+e.message);return;}}
+  const t = detail.tenant || { name: '', slug: '', legal_name: '', document_cnpj: '', plan: 'standard', active: true };
+  const s=t.admin_settings||{},val=k=>escapeHtml(String(s[k]??''));
+  let logoChanged=false,logoValue=t.admin_logo||null,sourceImage=null;
   
   modal.innerHTML = `
     <h2>${id ? 'Editar Empresa Cliente' : 'Nova Empresa Cliente (Tenant)'}</h2>
     <p class="subtitle" style="margin-bottom:18px;">Cadastre os dados da organização para liberar o acesso ao sistema.</p>
-    <form id="tenantForm">
+    <form id="tenantForm" data-edit="${Boolean(id)}">
+      <section class="tenant-editor-section">
+        <h3>Identificação da empresa</h3>
       <div class="formgrid">
         <div class="field">
           <label for="tName">Nome da Empresa</label>
-          <input id="tName" name="name" value="${escapeHtml(t.name)}" required oninput="if(!'${id}') document.getElementById('tSlug').value = this.value.toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-')">
+          <input id="tName" name="name" value="${escapeHtml(t.name)}" required minlength="2" maxlength="150">
         </div>
         <div class="field">
           <label for="tSlug">Identificador Único (Slug na URL)</label>
-          <input id="tSlug" name="slug" value="${escapeHtml(t.slug)}" required pattern="^[a-z0-9][a-z0-9_-]{1,63}$" ${id ? 'readonly' : ''}>
+          <input id="tSlug" name="slug" value="${escapeHtml(t.slug)}" required minlength="2" maxlength="64" pattern="[a-z0-9][a-z0-9_\x5c-]{1,63}" autocomplete="off" spellcheck="false">
+          <small class="field-help">Use letras minúsculas, números, hífens e sublinhados. Alterar o identificador pode afetar links personalizados futuros.</small>
         </div>
         <div class="field">
           <label for="tLegal">Razão Social (Opcional)</label>
@@ -347,6 +259,11 @@ function openTenantModal(id = null) {
           <label for="tCnpj">CNPJ (Opcional)</label>
           <input id="tCnpj" name="document_cnpj" value="${escapeHtml(t.document_cnpj || '')}" placeholder="00.000.000/0000-00">
         </div>
+      </div>
+      </section>
+      <section class="tenant-editor-section">
+        <h3>Assinatura e acesso</h3>
+        <div class="formgrid">
         <div class="field">
           <label for="tPlan">Plano de Assinatura</label>
           <select id="tPlan" name="plan">
@@ -363,6 +280,26 @@ function openTenantModal(id = null) {
           </select>
         </div>
       </div>
+      </section>
+      <section class="tenant-editor-section">
+        <h3>Financeiro e condições comerciais</h3><p class="field-help">Controle manual da assinatura do Comissions. Não suspende automaticamente o acesso.</p>
+        <div class="formgrid">
+          <div class="field"><label for="tPayment">Status do pagamento</label><select id="tPayment" name="payment_status">${Object.entries(paymentLabels).map(([key,label])=>`<option value="${key}" ${(s.payment_status||'unknown')===key?'selected':''}>${label}</option>`).join('')}</select></div>
+          <div class="field"><label for="tMonthly">Mensalidade equivalente (R$)</label><input id="tMonthly" name="monthly_amount" type="number" min="0" max="10000000" step="0.01" value="${val('monthly_amount')}"></div>
+          <div class="field"><label for="tDiscount">Desconto (%)</label><input id="tDiscount" name="discount_percent" type="number" min="0" max="100" step="0.01" value="${val('discount_percent')}"></div>
+          <div class="field"><label for="tCycle">Periodicidade</label><select id="tCycle" name="billing_cycle"><option value="monthly">Mensal</option><option value="annual" ${s.billing_cycle==='annual'?'selected':''}>Anual</option></select></div>
+          <div class="field"><label for="tContractDate">Data de contratação</label><input id="tContractDate" name="contract_date" type="date" value="${val('contract_date')}"></div>
+          <div class="field"><label for="tDue">Próximo vencimento</label><input id="tDue" name="next_due" type="date" value="${val('next_due')}"></div>
+          <div class="field"><label for="tContact">Contato responsável</label><input id="tContact" name="contact_name" maxlength="150" value="${val('contact_name')}"></div>
+          <div class="field"><label for="tContactEmail">E-mail comercial/financeiro</label><input id="tContactEmail" name="contact_email" type="email" maxlength="254" value="${val('contact_email')}"></div>
+          <div class="field"><label for="tLimit">Limite de usuários contratado (informativo)</label><input id="tLimit" name="user_limit" type="number" min="0" max="100000" step="1" value="${val('user_limit')}"></div>
+          <div class="field"><label for="tNotes">Observações administrativas</label><textarea id="tNotes" name="notes" maxlength="2000" rows="3">${val('notes')}</textarea></div>
+        </div>
+      </section>
+      <section class="tenant-editor-section"><h3>Identidade visual — logotipo</h3><p class="field-help">PNG, JPEG ou WebP, até 2 MB. Saída PNG: 512 × 512 px (quadrado) ou 600 × 240 px (horizontal). Recorte e prévia antes de salvar.</p>
+        <div class="logo-editor"><div><img id="tenantLogoPreview" alt="Prévia do logotipo" ${logoValue?`src="${escapeHtml(logoValue)}"`:'hidden'}><canvas id="tenantLogoCanvas" hidden></canvas><p id="logoInfo" class="field-help">${logoValue?'Logotipo cadastrado.':'Nenhum logotipo cadastrado.'}</p></div><div class="field"><label for="logoFile">Selecionar imagem</label><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"><div id="logoCropControls" hidden><label for="logoFormat">Proporção</label><select id="logoFormat"><option value="square">Quadrado — 512 × 512</option><option value="wide">Horizontal — 600 × 240</option></select><label for="logoZoom">Zoom</label><input id="logoZoom" type="range" min="1" max="3" step="0.01" value="1"><label for="logoX">Posição horizontal</label><input id="logoX" type="range" min="0" max="100" value="50"><label for="logoY">Posição vertical</label><input id="logoY" type="range" min="0" max="100" value="50"></div><button type="button" id="removeLogo" class="btn btn-secondary">Remover logo</button></div></div>
+      </section>
+      ${id?`<section class="tenant-editor-section"><h3>Administradores da empresa</h3><p class="field-help">O reset envia e-mail ao titular do acesso; nenhuma senha ou link de recuperação é exibido aqui.</p><div class="admin-owner-list">${detail.administrators.length?detail.administrators.map(a=>`<div class="admin-owner"><div><strong>${escapeHtml(a.name)}</strong><div>${escapeHtml(a.email)}</div><small class="field-help">${a.active?(a.activated?'Ativo':'Convite pendente'):'Inativo'} · Último acesso: ${a.lastAccess?escapeHtml(new Date(a.lastAccess).toLocaleString('pt-BR')):'Não registrado'}</small></div>${a.canReset?`<button type="button" class="btn btn-secondary" data-recover="${escapeHtml(a.id)}">Reset de senha</button>`:a.active&&!a.activated?`<button type="button" class="btn btn-secondary" data-renew="${escapeHtml(a.id)}">Renovar convite</button>`:''}</div>`).join(''):'<p>Nenhum administrador cadastrado.</p>'}</div><button type="button" class="btn btn-secondary" id="newTenantAdmin">Convidar administrador</button></section><section class="tenant-editor-section"><h3>Auditoria recente</h3>${detail.audit.length?detail.audit.map(a=>`<div class="audit-line"><span>${escapeHtml(a.action)}</span><small>${escapeHtml(new Date(a.created_at).toLocaleString('pt-BR'))}</small>${a.admin_details?`<small>${escapeHtml([a.admin_details.plan,a.admin_details.payment_status, a.admin_details.logo_changed?'Logo alterado':''].filter(Boolean).join(' · '))}</small>`:''}</div>`).join(''):'<p>Sem registros administrativos.</p>'}</section>`:''}
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('adminModal').close()">Cancelar</button>
         <button type="submit" class="btn">Salvar Empresa</button>
@@ -370,17 +307,34 @@ function openTenantModal(id = null) {
     </form>
   `;
 
+  const canvas=document.getElementById('tenantLogoCanvas'),preview=document.getElementById('tenantLogoPreview'),info=document.getElementById('logoInfo');
+  function cropLogo(){if(!sourceImage)return;const wide=document.getElementById('logoFormat').value==='wide';canvas.width=wide?600:512;canvas.height=wide?240:512;const z=Number(document.getElementById('logoZoom').value),scale=Math.max(canvas.width/sourceImage.width,canvas.height/sourceImage.height)*z,w=sourceImage.width*scale,h=sourceImage.height*scale,x=(canvas.width-w)*Number(document.getElementById('logoX').value)/100,y=(canvas.height-h)*Number(document.getElementById('logoY').value)/100;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(sourceImage,x,y,w,h);logoValue=canvas.toDataURL('image/png');logoChanged=true;preview.src=logoValue;preview.hidden=false;info.textContent=`${canvas.width} × ${canvas.height} px · ${(Math.ceil((logoValue.length-22)*3/4)/1048576).toFixed(2)} MB`;
+  }
+  document.getElementById('logoFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024){alert('Escolha uma imagem PNG, JPEG ou WebP de até 2 MB.');e.target.value='';return;}const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(img.width*img.height>25000000)throw Error('Imagem muito grande. Reduza as dimensões.');sourceImage=img;document.getElementById('logoCropControls').hidden=false;cropLogo();}catch(err){alert(err.message||'Imagem inválida.');}finally{URL.revokeObjectURL(url);}};
+  for(const key of ['logoFormat','logoZoom','logoX','logoY'])document.getElementById(key).oninput=cropLogo;
+  document.getElementById('removeLogo').onclick=()=>{sourceImage=null;logoValue=null;logoChanged=true;preview.hidden=true;preview.removeAttribute('src');document.getElementById('logoFile').value='';document.getElementById('logoCropControls').hidden=true;info.textContent='Nenhum logotipo cadastrado.';};
+  if(id){document.getElementById('newTenantAdmin').onclick=()=>{if(confirm('Fechar edição e convidar administrador? Alterações não salvas serão descartadas.')){modal.close();openInviteOwnerModal(id,t.name);}};modal.querySelectorAll('[data-recover]').forEach(b=>b.onclick=async()=>{const a=detail.administrators.find(a=>a.id===b.dataset.recover);if(!a||!confirm('Enviar link de recuperação ao e-mail '+a.email+'?'))return;b.disabled=true;try{await adminApi('admin-owner-recovery',{tenantId:id,profileId:a.id});alert('Solicitação de recuperação enviada.');}catch(e){alert(e.message);}finally{b.disabled=false;}});modal.querySelectorAll('[data-renew]').forEach(b=>b.onclick=async()=>{const a=detail.administrators.find(a=>a.id===b.dataset.renew);if(!a||!confirm('Renovar convite de '+a.email+' e descartar alterações não salvas?'))return;b.disabled=true;try{const result=await adminApi('admin-tenant-owner-invite',{tenantId:id,name:a.name,email:a.email});showGeneratedInvite(result,t.name);}catch(e){alert(e.message);}finally{b.disabled=false;}});}
+
+  if (!id) document.getElementById('tName').addEventListener('input', e => {
+    document.getElementById('tSlug').value = e.target.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0,64);
+  });
   document.getElementById('tenantForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
+    const slug = String(f.get('slug')).trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(slug)) return alert('Informe um identificador válido (2 a 64 caracteres).');
+    if (tenantsList.some(row => row.id !== id && row.slug === slug)) return alert('Já existe uma empresa com este identificador.');
+    if (id && slug !== t.slug && !confirm('Alterar o identificador da empresa de "' + t.slug + '" para "' + slug + '"? Os usuários e registros permanecem vinculados, mas links personalizados podem mudar.')) return;
     const payload = {
       id,
       name: f.get('name'),
-      slug: f.get('slug'),
+      slug,
       legal_name: f.get('legal_name'),
       document_cnpj: f.get('document_cnpj'),
       plan: f.get('plan'),
-      active: f.get('active') === 'yes'
+      active: f.get('active') === 'yes',
+      admin_settings:Object.fromEntries(['payment_status','monthly_amount','discount_percent','billing_cycle','contract_date','next_due','user_limit','contact_name','contact_email','notes'].map(k=>[k,f.get(k)])),
+      ...(logoChanged?{admin_logo:logoValue}:{})
     };
     try {
       await adminApi('admin-tenant-save', { tenant: payload });
@@ -391,6 +345,7 @@ function openTenantModal(id = null) {
     }
   };
 
+  applyModalFormLayout(modal);
   modal.showModal();
 }
 
@@ -435,6 +390,7 @@ function openInviteOwnerModal(tenantId, tenantName) {
     }
   };
 
+  applyModalFormLayout(modal);
   modal.showModal();
 }
 
@@ -446,7 +402,7 @@ function showGeneratedInvite(res, tenantName) {
     <div style="background:#132133; border:1px solid var(--border); border-radius:8px; padding:16px; margin:20px 0;">
       <p style="margin:0 0 8px; font-size:13px;"><strong>${escapeHtml(res.profile?.name)}</strong> (${escapeHtml(res.profile?.email)})</p>
       <p style="margin:0; font-size:12px; color:var(--text-muted);">Link de uso único válido por 24 horas.</p>
-      <input id="inviteUrlField" readonly value="${escapeHtml(res.url)}" style="width:100%; margin-top:12px; background:#0b1320; border:1px solid var(--border); color:white; padding:10px; border-radius:6px;">
+      <input id="inviteUrlField" readonly value="${escapeHtml(res.url)}" style="width:100%; margin-top:12px; background:#0b1320; border:1px solid var(--border); color:white; border-radius:6px;">
     </div>
     <div class="modal-actions">
       <button type="button" class="btn" onclick="navigator.clipboard.writeText(document.getElementById('inviteUrlField').value); this.textContent='Copiado!';">Copiar Link de Convite</button>
@@ -601,7 +557,7 @@ function renderAdminReset(accessToken, error = '') {
 }
 
 function logoutAdmin() {
-  localStorage.removeItem('comissions-superadmin-session');
+  localStorage.removeItem(ADMIN_SESSION_KEY);
   adminSession = null;
   adminProfile = null;
   renderAdminLogin();

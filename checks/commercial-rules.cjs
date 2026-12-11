@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module');
+const backend={};vm.createContext(backend);vm.runInContext(stripTypeScriptTypes(fs.readFileSync('backend/domain.ts','utf8')).replace(/^import .*;\n/gm,'').replace(/export /g,''),backend);
+const product={id:'p1',company:'one',rules:{first:30,next:10,setup:20,months:6,devFirst:5,devSetup:8,partner:3}};
+const team=(id)=>({id,company_id:'one',active:true}),member=(id,role)=>({team_id:id,profile_id:'seller',commercial_role:role,active:true});
+const rule=(id,role,first)=>({id:'rule-'+id+'-'+role,team_id:id,product_id:'p1',role_target:role,first_fee_percent:first,next_fee_percent:5,setup_percent:10,months:4});
+const context={teams:[team('a')],members:[member('a','sdr')],teamProducts:[],rules:[rule('a','closer',40),rule('a','sdr',12)]};
+let result=backend.resolveCommercialRule(product,'seller','one',context);assert.equal(result.rules.first,12);assert.equal(result.rules.devFirst,5);assert.equal(result.rules.partner,3);assert.equal(result.role,'sdr');
+context.rules=[rule('a','closer',40)];assert.equal(backend.resolveCommercialRule(product,'seller','one',context).rules.first,30);
+context.teamProducts=[{team_id:'a',product_id:'p2'}];assert.throws(()=>backend.resolveCommercialRule(product,'seller','one',context),/não autorizado/);
+context.teams.push(team('b'));context.members.push(member('b','sdr'));assert.equal(backend.resolveCommercialRule(product,'seller','one',context).rules.first,30);
+context.teamProducts=[];context.rules=[rule('a','sdr',12),rule('b','sdr',17)];assert.throws(()=>backend.resolveCommercialRule(product,'seller','one',context),/conflitantes/);
+context.rules=[rule('a','sdr',12),rule('b','sdr',12)];assert.equal(backend.resolveCommercialRule(product,'seller','one',context).rules.first,12);
+context.rules.push(rule('b','sdr',15));assert.throws(()=>backend.resolveCommercialRule(product,'seller','one',context),/duplicadas/);
+const uiSource=fs.readFileSync('dist/teams.js','utf8'),ui={teamsData:context,state:{products:[product]},product:()=>product,canManage:()=>false,zeroRules:{first:0,next:0,setup:0,devFirst:0,devSetup:0,partner:0,months:6}};vm.createContext(ui);vm.runInContext(uiSource.slice(uiSource.indexOf('function getSellerTeams('),uiSource.indexOf('function renderTeamsTab(')),ui);assert.match(ui.getCustomProductRule('p1','seller','one').commercialConflict,/duplicadas/);context.rules=[rule('a','sdr',12),rule('b','sdr',12)];const preview=ui.getCustomProductRule('p1','seller','one');assert.equal(preview.first,12);assert.equal(preview.devFirst,5);assert.equal(preview.partner,3);
+console.log('Verified exact commercial role, independent rates, team authorization, unrestricted membership and ambiguous-rule rejection.');

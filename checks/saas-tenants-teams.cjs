@@ -16,6 +16,7 @@ const tables = {
     { id: 'gestor1', name: 'Gestor Alfa', email: 'gestor@alfa.com', role: 'Gestor', is_superadmin: false, tenant_id: 't1', all_companies: false, companies: ['one'], active: true }
   ],
   cm_teams: [],
+  cm_state: [{id:1,data:{companies:[{id:'one'}],products:[{id:'prod-enterprise-a',company:'one'},{id:'prod-enterprise-b',company:'one'}]}}],
   cm_team_members: [],
   cm_team_products: [],
   cm_commission_rules: [],
@@ -25,6 +26,8 @@ const tables = {
 
 function createMockDb() {
   return {
+    async rpc(name,args){assert.equal(name,'cm_replace_team_products');const team=tables.cm_teams.find(t=>t.id===args.p_team);if(!team)return {error:Error('Time não encontrado')};const old=tables.cm_team_products.filter(x=>x.team_id!==team.id);tables.cm_team_products=[...old,...args.p_product_ids.map(product_id=>({tenant_id:team.tenant_id,team_id:team.id,product_id}))];return {error:null};},
+    auth:{admin:{async getUserById(){return {data:{user:{email:'actual-login@example.test',last_sign_in_at:'2026-11-20T10:00:00Z'}}};}},async resetPasswordForEmail(email,options){assert.equal(email,'actual-login@example.test');assert.equal(options.redirectTo,'http://127.0.0.1:8000/');return {error:null};}},
     from(tableName) {
       let list = tables[tableName] || [];
       let filters = [];
@@ -32,18 +35,35 @@ function createMockDb() {
       let orderBy = null;
       let lastMutation = null;
       let isDelete = false;
+      let pendingUpdate = null;
+      function applyUpdate() {
+        if (!pendingUpdate) return null;
+        const changes = pendingUpdate;
+        pendingUpdate = null;
+        const updated = [];
+        tables[tableName] = (tables[tableName] || []).map(item => {
+          if (!filters.every(f => f(item))) return item;
+          const next = {...item, ...changes};
+          updated.push(next);
+          return next;
+        });
+        return updated;
+      }
 
       const query = {
         select(fields = '*') { selectFields = fields; return query; },
         eq(col, val) { filters.push((item) => item[col] === val); return query; },
         in(col, vals) { filters.push((item) => vals.includes(item[col])); return query; },
         order(col) { orderBy = col; return query; },
+        limit() { return query; },
         async single() {
           const res = await query.maybeSingle();
           if (!res.data) throw new Error('Not found');
           return res;
         },
         async maybeSingle() {
+          const updated = applyUpdate();
+          if (updated) return { data: updated[0] || null, error: null };
           if (lastMutation !== null) return { data: lastMutation, error: null };
           let rows = list.filter(item => filters.every(f => f(item)));
           return { data: rows[0] || null, error: null };
@@ -56,14 +76,7 @@ function createMockDb() {
           return query;
         },
         update(data) {
-          tables[tableName] = (tables[tableName] || []).map(item => {
-            if (filters.every(f => f(item))) {
-              return { ...item, ...data };
-            }
-            return item;
-          });
-          const updated = tables[tableName].filter(item => filters.every(f => f(item)));
-          lastMutation = updated[0] || null;
+          pendingUpdate = data;
           return query;
         },
         upsert(data) {
@@ -83,6 +96,8 @@ function createMockDb() {
           return query;
         },
         then(resolve, reject) {
+          const updated = applyUpdate();
+          if (updated) return Promise.resolve({data: updated,error:null}).then(resolve,reject);
           if (isDelete) {
             tables[tableName] = (tables[tableName] || []).filter(item => !filters.every(f => f(item)));
             return Promise.resolve({ error: null }).then(resolve, reject);
@@ -101,7 +116,7 @@ const ctx = {
   crypto: require('node:crypto').webcrypto,
   TextEncoder,
   structuredClone,
-  Date
+  Date, URL, atob
 };
 vm.createContext(ctx);
 
@@ -164,6 +179,27 @@ async function testSuite() {
   assert.equal(ownerInvite.profile.role, 'Administrador');
   assert.equal(ownerInvite.profile.tenant_id, newTenantRes.tenant.id);
 
+  // Editing the human-readable slug never changes tenant ownership or member IDs.
+  const editedTenant = await ctx.handleAdmin(mockDb, superUser, {
+    action: 'admin-tenant-save',
+    tenant: {...newTenantRes.tenant, slug: 'beta-novo'}
+  }, issueInvite);
+  assert.equal(editedTenant.tenant.id, newTenantRes.tenant.id);
+  assert.equal(editedTenant.tenant.slug, 'beta-novo');
+  assert.equal(tables.cm_profiles.find(p => p.id === ownerInvite.profile.id).tenant_id, newTenantRes.tenant.id);
+  assert.ok(tables.cm_audit.some(a => a.action === 'admin-tenant-save' && a.target_id === newTenantRes.tenant.id));
+  const commercial = await ctx.handleAdmin(mockDb,superUser,{action:'admin-tenant-save',tenant:{...editedTenant.tenant,admin_settings:{payment_status:'overdue',monthly_amount:150,discount_percent:10,user_limit:5}}},issueInvite);
+  assert.equal(commercial.tenant.admin_settings.payment_status,'overdue');
+  assert.equal(commercial.tenant.active,true);
+  assert.equal(commercial.tenant.admin_settings.monthly_amount,150);
+  await assert.rejects(()=>ctx.handleAdmin(mockDb,superUser,{action:'admin-tenant-save',tenant:{...editedTenant.tenant,admin_settings:{payment_status:'invalid'}}},issueInvite),/Status financeiro inválido/);
+  await assert.rejects(()=>ctx.handleAdmin(mockDb,superUser,{action:'admin-tenant-save',tenant:{...editedTenant.tenant,admin_logo:'data:image/svg+xml;base64,AA=='}},issueInvite),/Logo inválido/);
+  const owner=tables.cm_profiles.find(p=>p.id===ownerInvite.profile.id);owner.auth_id='auth-mock';owner.is_superadmin=false;
+  const detail=await ctx.handleAdmin(mockDb,superUser,{action:'admin-tenant-detail',tenantId:newTenantRes.tenant.id},issueInvite);
+  assert.equal(detail.administrators[0].email,'actual-login@example.test');
+  await assert.rejects(()=>ctx.handleAdmin(mockDb,regularSeller,{action:'admin-owner-recovery',tenantId:newTenantRes.tenant.id,profileId:owner.id},issueInvite),/Acesso restrito/);
+  assert.equal((await ctx.handleAdmin(mockDb,superUser,{action:'admin-owner-recovery',tenantId:newTenantRes.tenant.id,profileId:owner.id},issueInvite,'http://127.0.0.1:8000/')).requested,true);
+
   // 4. Commercial Teams per Product
   const newTeam = await ctx.handleTeams(mockDb, gestor, {
     action: 'team-save',
@@ -210,6 +246,10 @@ async function testSuite() {
   assert.equal(ruleSave.saved, true);
   assert.equal(ruleSave.rule.first_fee_percent, 15);
   assert.equal(ruleSave.rule.next_fee_percent, 8);
+  await assert.rejects(()=>ctx.handleTeams(mockDb,gestor,{action:'commission-rule-save',rule:{...ruleSave.rule,id:null}}),/Já existe uma regra/);
+  await assert.rejects(()=>ctx.handleTeams(mockDb,gestor,{action:'commission-rule-save',rule:{...ruleSave.rule,id:null,role_target:'invalid'}}),/Papel comercial inválido/);
+  await assert.rejects(()=>ctx.handleTeams(mockDb,gestor,{action:'team-products-set',teamId:newTeam.team.id,productIds:['prod-enterprise-a','prod-enterprise-a']}),/Dados de produtos/);
+  assert.equal(tables.cm_team_products.filter(x=>x.team_id===newTeam.team.id).length,2);
 
   // List teams as seller
   const sellerTeams = await ctx.handleTeams(mockDb, regularSeller, { action: 'teams-list' });

@@ -13,184 +13,9 @@ const commercialRoleLabels = {
 };
 
 async function callTeamsApi(action, extra = {}) {
-  // 1. Tenta a Edge Function comissions-api
-  try {
-    const res = await api(action, extra);
-    if (res && !res.error) return res;
-    if (res && res.error && res.error !== 'Ação inválida.') throw Error(res.error);
-  } catch (err) {
-    if (err.message && !err.message.includes('Ação inválida.')) throw err;
-  }
-
-  // 2. Fallback direto via Supabase REST API (PostgREST)
-  const token = typeof cloudSession !== 'undefined' && cloudSession ? cloudSession.access_token : null;
-  const headers = {
-    apikey: CLOUD_KEY,
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: 'Bearer ' + token } : {})
-  };
-  const u = typeof user === 'function' ? user() : null;
-  const tenantId = u?.tenant_id || '00000000-0000-0000-0000-000000000001';
-
-  if (action === 'teams-list') {
-    try {
-      const [teamsRes, membersRes, productsRes, rulesRes] = await Promise.all([
-        fetch(CLOUD_URL + '/rest/v1/cm_teams?order=name.asc', { headers }).then(r => r.ok ? r.json() : []),
-        fetch(CLOUD_URL + '/rest/v1/cm_team_members?active=eq.true', { headers }).then(r => r.ok ? r.json() : []),
-        fetch(CLOUD_URL + '/rest/v1/cm_team_products', { headers }).then(r => r.ok ? r.json() : []),
-        fetch(CLOUD_URL + '/rest/v1/cm_commission_rules', { headers }).then(r => r.ok ? r.json() : [])
-      ]);
-      return {
-        teams: Array.isArray(teamsRes) ? teamsRes : [],
-        members: Array.isArray(membersRes) ? membersRes : [],
-        teamProducts: Array.isArray(productsRes) ? productsRes : [],
-        rules: Array.isArray(rulesRes) ? rulesRes : []
-      };
-    } catch {
-      return { teams: [], members: [], teamProducts: [], rules: [] };
-    }
-  }
-
-  if (action === 'team-save') {
-    const t = extra.team || {};
-    const name = String(t.name || '').trim();
-    const companyId = String(t.company_id || '').trim();
-    if (name.length < 2 || name.length > 100) throw Error('Nome do time deve ter entre 2 e 100 caracteres.');
-    if (!companyId) throw Error('Selecione a empresa vinculada ao time.');
-
-    const body = {
-      tenant_id: tenantId,
-      company_id: companyId,
-      name,
-      active: t.active !== false
-    };
-
-    if (t.id) {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_teams?id=eq.' + encodeURIComponent(t.id), {
-        method: 'PATCH',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.message || data.hint || 'Erro ao atualizar time comercial.');
-      return { saved: true, team: data[0] };
-    } else {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_teams', {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.message || data.hint || 'Erro ao criar time comercial no Supabase.');
-      return { saved: true, team: data[0] };
-    }
-  }
-
-  if (action === 'team-member-add') {
-    const { teamId, profileId, role } = extra;
-    const body = {
-      tenant_id: tenantId,
-      team_id: teamId,
-      profile_id: profileId,
-      commercial_role: role || 'closer',
-      active: true
-    };
-    const res = await fetch(CLOUD_URL + '/rest/v1/cm_team_members', {
-      method: 'POST',
-      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    if (!res.ok) throw Error(data.message || 'Erro ao adicionar membro ao time.');
-    return { saved: true, member: data[0] };
-  }
-
-  if (action === 'team-member-remove') {
-    const { teamId, profileId } = extra;
-    const res = await fetch(CLOUD_URL + '/rest/v1/cm_team_members?team_id=eq.' + encodeURIComponent(teamId) + '&profile_id=eq.' + encodeURIComponent(profileId), {
-      method: 'PATCH',
-      headers: { ...headers, Prefer: 'return=representation' },
-      body: JSON.stringify({ active: false })
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      throw Error(data.message || 'Erro ao remover membro do time.');
-    }
-    return { removed: true };
-  }
-
-  if (action === 'team-products-set') {
-    const { teamId, productIds } = extra;
-    await fetch(CLOUD_URL + '/rest/v1/cm_team_products?team_id=eq.' + encodeURIComponent(teamId), {
-      method: 'DELETE',
-      headers
-    });
-    if (productIds && productIds.length > 0) {
-      const items = productIds.map(pid => ({
-        tenant_id: tenantId,
-        team_id: teamId,
-        product_id: pid
-      }));
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_team_products', {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(items)
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw Error(data.message || 'Erro ao vincular produtos ao time.');
-      }
-    }
-    return { updated: true };
-  }
-
-  if (action === 'commission-rule-save') {
-    const r = extra.rule || {};
-    const body = {
-      tenant_id: tenantId,
-      product_id: r.product_id,
-      team_id: r.team_id || null,
-      role_target: r.role_target || 'closer',
-      first_fee_percent: Number(r.first_fee_percent || 0),
-      next_fee_percent: Number(r.next_fee_percent || 0),
-      setup_percent: Number(r.setup_percent || 0),
-      months: Number(r.months || 6)
-    };
-    if (r.id) {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_commission_rules?id=eq.' + encodeURIComponent(r.id), {
-        method: 'PATCH',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.message || 'Erro ao salvar regra de comissão.');
-      return { saved: true, rule: data[0] };
-    } else {
-      const res = await fetch(CLOUD_URL + '/rest/v1/cm_commission_rules', {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.message || 'Erro ao salvar regra de comissão.');
-      return { saved: true, rule: data[0] };
-    }
-  }
-
-  if (action === 'commission-rule-delete') {
-    const { ruleId } = extra;
-    const res = await fetch(CLOUD_URL + '/rest/v1/cm_commission_rules?id=eq.' + encodeURIComponent(ruleId), {
-      method: 'DELETE',
-      headers
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      throw Error(data.message || 'Erro ao remover regra de comissão.');
-    }
-    return { removed: true };
-  }
-
-  throw Error('Ação inválida.');
+  const result = await api(action, extra);
+  if (!result || result.error) throw Error(result?.error || 'Resposta inválida do servidor.');
+  return result;
 }
 
 async function fetchTeams(force = false) {
@@ -232,53 +57,28 @@ function getSellerTeams(companyId, sellerId) {
 function getSellerAuthorizedProducts(companyId, sellerId) {
   const allCompanyProducts = state.products.filter(p => !p.archived && (companyId === 'all' || p.company === companyId));
   if (canManage()) return allCompanyProducts;
-
-  const sellerTeams = getSellerTeams(companyId, sellerId);
-  if (!sellerTeams.length) return allCompanyProducts; // Sem time definido: vê todos os da empresa
-
-  const teamIds = new Set(sellerTeams.map(t => t.id));
-  const assignedProductIds = new Set(
-    teamsData.teamProducts
-      .filter(tp => teamIds.has(tp.team_id))
-      .map(tp => tp.product_id)
-  );
-
-  // Se os times têm produtos atribuídos, restringe a eles
-  if (assignedProductIds.size > 0) {
-    return allCompanyProducts.filter(p => assignedProductIds.has(p.id));
-  }
-  return allCompanyProducts;
+  if(teamsData.loaded===false)return [];
+  return allCompanyProducts.filter(p=>{const sellerTeams=getSellerTeams(p.company,sellerId);return !sellerTeams.length||sellerTeams.some(t=>{const links=teamsData.teamProducts.filter(tp=>tp.team_id===t.id);return !links.length||links.some(tp=>tp.product_id===p.id);});});
 }
 
 function getCustomProductRule(productId, sellerId, companyId) {
+  if(!sellerId)return null;
+  if(teamsData.loaded===false)return {...zeroRules,...product(productId)?.rules,commercialConflict:'Não foi possível confirmar as regras comerciais. Atualize os dados antes de salvar.'};
   const sellerTeams = getSellerTeams(companyId, sellerId);
   if (!sellerTeams.length) return null;
 
-  const teamIds = new Set(sellerTeams.map(t => t.id));
-  const myMemberships = teamsData.members.filter(m => m.profile_id === sellerId && m.active && teamIds.has(m.team_id));
-
-  for (const mem of myMemberships) {
-    const match = teamsData.rules.find(r => 
-      r.product_id === productId && 
-      r.team_id === mem.team_id && 
-      (r.role_target === mem.commercial_role || r.role_target === 'closer')
-    );
-    if (match) {
-      return {
-        first: Number(match.first_fee_percent || 0),
-        next: Number(match.next_fee_percent || 0),
-        setup: Number(match.setup_percent || 0),
-        months: Number(match.months || 6),
-        devFirst: 0,
-        devSetup: 0,
-        partner: 0
-      };
-    }
-  }
-  return null;
+  const base={...zeroRules,...product(productId)?.rules};
+  const eligible=sellerTeams.filter(t=>{const links=teamsData.teamProducts.filter(tp=>tp.team_id===t.id);return !links.length||links.some(tp=>tp.product_id===productId);});
+  if(!eligible.length)return {...base,commercialConflict:'Item não autorizado para o time comercial do vendedor.'};
+  const policies=eligible.map(t=>{const m=teamsData.members.find(m=>m.profile_id===sellerId&&m.active&&m.team_id===t.id),matches=teamsData.rules.filter(r=>r.team_id===t.id&&r.product_id===productId&&r.role_target===m.commercial_role);if(matches.length>1)return {...base,commercialConflict:'Regras duplicadas para o mesmo papel.'};const match=matches[0];return match?{...base,first:Number(match.first_fee_percent),next:Number(match.next_fee_percent),setup:Number(match.setup_percent),months:Number(match.months)}:base;});
+  if(policies.some(r=>r.commercialConflict))return policies.find(r=>r.commercialConflict);
+  if(policies.some(r=>!['first','next','setup','devFirst','devSetup','partner'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<=100)||!Number.isInteger(r.months)||r.months<1||r.months>120||r.first+r.devFirst+r.partner>100||r.next+r.partner>100||r.setup+r.devSetup>100))return {...base,commercialConflict:'A distribuição da comissão ultrapassa o limite permitido. Revise a política do time.'};
+  if(policies.some(r=>JSON.stringify(r)!==JSON.stringify(policies[0])))return {...base,commercialConflict:'Há regras comerciais conflitantes entre os times deste vendedor.'};
+  return policies[0];
 }
 
 function renderTeamsTab() {
+  if(!teamsData.loaded)return `<section class="panel"><h2>Carregamento dos times pendente</h2><p>Não foi possível confirmar os times comerciais. Atualize antes de alterar vínculos ou regras.</p>${btn('Tentar novamente','fetchTeams(true).then(render)',true)}</section>`;
   const filteredTeams = teamsData.teams.filter(t => t.active && (company === 'all' || t.company_id === company));
   
   return `
@@ -310,7 +110,7 @@ function renderTeamCard(team) {
         <div>
           <span class="pill">${esc(companyName(team.company_id))}</span>
           <h2 style="margin:6px 0 2px 0;">${esc(team.name)}</h2>
-          <span class="small">${teamMembers.length} membro(s) · ${assignedProducts.length} produto(s) autorizados</span>
+          <span class="small">${teamMembers.length} membro(s) · ${teamProductIds.size?assignedProducts.length+' item(ns) autorizado(s)':'Todos os itens da empresa'}</span>
         </div>
         <div class="catalog-actions">
           ${btn('Editar time', `openTeamModal('${team.id}')`, true)}
@@ -341,7 +141,7 @@ function renderTeamCard(team) {
           <strong>Produtos que este time pode vender</strong>
           ${btn('⚙ Vincular produtos', `openTeamProductsModal('${team.id}', '${team.company_id}')`, true)}
         </div>
-        ${!assignedProducts.length ? '<p class="small">Todos os produtos da empresa liberados (nenhuma restrição).</p>' : `
+        ${!teamProductIds.size ? '<p class="small">Todos os produtos da empresa liberados (nenhuma restrição).</p>' : !assignedProducts.length?'<p class="notice">Os itens vinculados foram arquivados. Nenhum item ativo autorizado.</p>':`
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             ${assignedProducts.map(p => `
               <span class="pill" style="background:#e8f4ed; color:#247653;">
@@ -359,7 +159,7 @@ function renderTeamCard(team) {
             <strong>Regras de Comissão dos Produtos neste Time</strong>
             <p class="small" style="margin:3px 0 0 0;">As regras cadastradas em cada produto são herdadas automaticamente. Você pode personalizar percentuais exclusivos para este time comercial quando necessário.</p>
           </div>
-          ${(assignedProducts.length || state.products.some(p => p.company === team.company_id && !p.archived)) ? btn('+ Personalizar regra', `openTeamRuleModal('${team.id}', '${team.company_id}')`, true) : ''}
+          ${(assignedProducts.length || !teamProductIds.size&&state.products.some(p => p.company === team.company_id && !p.archived)) ? btn('+ Personalizar regra', `openTeamRuleModal('${team.id}', '${team.company_id}')`, true) : ''}
         </div>
         
         <table style="margin-top:8px;">
@@ -376,8 +176,10 @@ function renderTeamCard(team) {
             </tr>
           </thead>
           <tbody>
-            ${(assignedProducts.length ? assignedProducts : state.products.filter(p => p.company === team.company_id && !p.archived)).map(p => {
-              const customRule = teamRules.find(r => r.product_id === p.id);
+            ${(teamProductIds.size ? assignedProducts : state.products.filter(p => p.company === team.company_id && !p.archived)).flatMap(p => {
+              const customRules = teamRules.filter(r => r.product_id === p.id);
+              const displayed = customRules.some(r=>r.role_target==='closer')?customRules:[null,...customRules];
+              return displayed.map(customRule=>{
               const isCustom = !!customRule;
               const r = isCustom ? customRule : {
                 first_fee_percent: p.rules?.first ?? 0,
@@ -410,7 +212,7 @@ function renderTeamCard(team) {
                   </td>
                 </tr>
               `;
-            }).join('') || '<tr><td colspan="8" class="small">Nenhum produto cadastrado nesta empresa.</td></tr>'}
+            });}).join('') || '<tr><td colspan="8" class="small">Nenhum produto cadastrado nesta empresa.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -501,7 +303,7 @@ function openTeamProductsModal(teamId, companyId) {
         ${companyProducts.map(p => `
           <label style="width:100%; display:flex; align-items:center; gap:8px;">
             <input type="checkbox" name="productIds" value="${esc(p.id)}" ${currentAssigned.has(p.id) ? 'checked' : ''}>
-            <span><strong>${esc(p.name)}</strong> · ${esc(p.type)} (${money(p.baseMonthly || 0)})</span>
+            <span><strong>${esc(p.name)}</strong> · ${p.catalogKind==='module'?'Módulo adicional':'Plano'} · ${esc(p.type)} (${p.baseMonthly==null?'Preço a definir':money(p.baseMonthly)})</span>
           </label>
         `).join('')}
       </div>
@@ -510,6 +312,7 @@ function openTeamProductsModal(teamId, companyId) {
     </form>
   `, async f => {
     const selectedIds = f.getAll('productIds');
+    if(!selectedIds.length&&currentAssigned.size&&!confirm('Remover todas as restrições e liberar todos os itens da empresa para este time?'))return;
     await callTeamsApi('team-products-set', { teamId, productIds: selectedIds });
     await fetchTeams(true);
     document.getElementById('modal').close();

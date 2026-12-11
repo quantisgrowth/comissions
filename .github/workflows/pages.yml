@@ -27,6 +27,7 @@ jobs:
           node --check dist/contract-terms.js
           node --check dist/mobile.js
           node --check dist/app.js
+          node --check dist/overview.js
           node --check dist/sales.js
           node --check dist/commission-pdf.js
           node --check dist/auth.js
@@ -52,6 +53,15 @@ jobs:
           node --check dist/proposal-document.js
           node checks/proposals.cjs
           node checks/saas-tenants-teams.cjs
+          node checks/demonstrations.cjs
+          node checks/tenant-boundary.cjs
+          node checks/tenant-api.cjs
+          node checks/crm-connection.cjs
+          node checks/homologation-build.cjs
+          node checks/prehomologation-preview.cjs
+          node --check dist/automations.js
+          node --check dist/demonstrations.js
+          node --check dist/runtime-config.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

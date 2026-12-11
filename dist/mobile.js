@@ -70,7 +70,7 @@
     scheduled = false;
     const source = [...document.querySelectorAll('#nav > button')];
     const selected = source.find(b => b.classList.contains('active'));
-    top.querySelector('.mobile-page-label').textContent = selected?.textContent || '';
+    top.querySelector('.mobile-page-label').textContent = document.querySelector('.settings-workspace') ? 'Configurações' : selected?.textContent || '';
     const signature = source.map(b => b.textContent + ':' + b.className).join('|');
     if (bottom.dataset.signature !== signature) {
       bottom.dataset.signature = signature; bottom.replaceChildren();
@@ -78,18 +78,19 @@
       const shortcuts = priorities.map(re => source.find(b => re.test(b.textContent))).filter(Boolean);
       for (const item of [...new Set(shortcuts)]) {
         const b = document.createElement('button'); b.type = 'button';
-        b.textContent = /painel|visão/i.test(item.textContent) ? 'Painel' : /vendas|contratos/i.test(item.textContent) ? 'Vendas' : 'Comissões';
+        const label=/painel|visão/i.test(item.textContent) ? 'Painel' : /vendas|contratos/i.test(item.textContent) ? 'Vendas' : 'Comissões';
+        b.innerHTML=ComissionsIcons.svg(label==='Painel'?'dashboard':label==='Vendas'?'contract':'commission',20)+'<span>'+label+'</span>';
         b.className = item.classList.contains('active') ? 'active' : '';
         if (b.className) b.setAttribute('aria-current', 'page');
         b.onclick = () => { item.click(); window.scrollTo({top: 0, behavior: 'instant'}); };
         bottom.append(b);
       }
-      const more = document.createElement('button'); more.type = 'button'; more.textContent = 'Menu';
+      const more = document.createElement('button'); more.type = 'button'; more.innerHTML=ComissionsIcons.svg('menu',20)+'<span>Menu</span>';
       more.setAttribute('aria-controls', 'appSidebar'); more.onclick = () => setMenu(true); bottom.append(more);
     }
     labelTables(main); labelTables(modal);
     for (const filters of main.querySelectorAll('.commission-filter-bar')) {
-      if (filters.parentElement.classList.contains('mobile-filter-drawer')) continue;
+      if (filters.closest('.mobile-filter-drawer, .commission-filter-details')) continue;
       const details = document.createElement('details'); details.className = 'mobile-filter-drawer';
       details.open = !narrow.matches || filtersExpanded;
       details.addEventListener('toggle', () => { if (narrow.matches) filtersExpanded = details.open; });

@@ -6,7 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const PORT = 8000;
-const DIST_DIR = path.join(__dirname, 'dist');
+const configuredDist=process.env.COMISSIONS_DIST_DIR;
+if(!configuredDist)throw Error('Gere o artefato de homologação e informe COMISSIONS_DIST_DIR antes de iniciar o servidor local.');
+const DIST_DIR = path.resolve(configuredDist);
+const config=fs.readFileSync(path.join(DIST_DIR,'runtime-config.js'),'utf8');
+if(!config.includes('"environment":"homologation"')||!config.includes('xcrmszvoqhqgbbdfsbqv.supabase.co')||config.includes('dojpymvpdmuxbcxllwne'))throw Error('O servidor local aceita exclusivamente o artefato de homologação.');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -20,10 +24,7 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer((req, res) => {
-  // CORS permissivo para dev
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -43,10 +44,10 @@ const server = http.createServer((req, res) => {
     reqPath = reqPath.slice(5);
   }
 
-  const filePath = path.join(DIST_DIR, reqPath);
+  const filePath = path.resolve(DIST_DIR, '.'+reqPath);
 
   // Previne directory traversal
-  if (!filePath.startsWith(DIST_DIR)) {
+  if (!filePath.startsWith(DIST_DIR+path.sep)) {
     res.writeHead(403);
     res.end('Acesso proibido');
     return;
@@ -55,7 +56,7 @@ const server = http.createServer((req, res) => {
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`<h1>404 - Arquivo não encontrado</h1><p>O arquivo <code>${reqPath}</code> não foi encontrado na pasta <code>dist/</code>.</p>`);
+      res.end('<h1>404 - Arquivo não encontrado</h1>');
       return;
     }
 
@@ -67,11 +68,11 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`\n======================================================`);
   console.log(` Servidor de desenvolvimento rodando com sucesso!`);
-  console.log(` Portal do Cliente / Vendedor:  http://localhost:${PORT}/index.html`);
-  console.log(` Portal SuperAdmin (Backoffice): http://localhost:${PORT}/admin.html`);
+  console.log(` Portal do Cliente / Vendedor:  http://127.0.0.1:${PORT}/index.html`);
+  console.log(` Portal SuperAdmin (Backoffice): http://127.0.0.1:${PORT}/admin.html`);
   console.log(`======================================================\n`);
 });
 

@@ -2,3 +2,100 @@
 @media(max-width:1100px){.proposal-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}.proposal-editor-grid{grid-template-columns:1.2fr 1fr}.proposal-modal-head h2{font-size:19px}}
 @media(max-width:760px){.proposal-card{flex-direction:column;align-items:stretch}.proposal-card .catalog-actions{flex-wrap:wrap}.proposal-catalog{grid-template-columns:1fr}#proposalModal{max-width:100vw;width:100vw;max-height:100dvh;padding:16px;border-radius:0}#proposalModal:has(#proposalEditor){height:100dvh}.proposal-editor-grid{grid-template-columns:1fr}.proposal-preview-pane{display:none}.proposal-modal-head{align-items:flex-start;flex-wrap:wrap}.proposal-modal-head h2{font-size:18px}.proposal-modal-footer{padding-bottom:env(safe-area-inset-bottom)}.proposal-modal-footer .catalog-actions{width:100%}.proposal-modal-footer .btn{flex:1}.proposal-editor-fields{padding-right:4px}#proposalModal .formgrid{grid-template-columns:1fr 1fr}#proposalFullPreview{height:70dvh}}
 @media(max-width:420px){#proposalModal .formgrid{grid-template-columns:1fr}.proposal-add-item{flex-wrap:wrap}}
+.proposal-catalog-toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 12px;margin-top:10px}
+.proposal-catalog-toggles .proposal-check{padding:8px;border:1px solid var(--line);border-radius:7px;align-items:center}
+.proposal-catalog-toggles .proposal-check input{flex:0 0 auto;accent-color:var(--green)}
+#proposalModal:has(#demoProposalConfirm){position:fixed;inset:0;margin:auto;width:min(400px,92vw);max-width:92vw;height:fit-content!important;min-height:0;max-height:88dvh;padding:22px;border-radius:12px;overflow:auto}
+.quick-proposal-body{display:grid;gap:10px;padding:5px 0}
+#quickDemoProposal .panel{padding:14px;margin:0}
+#quickDemoProposal .field{margin:3px 0}
+#quickDemoProposal .formgrid{gap:6px 10px;margin-top:5px}
+#quickDemoProposal h3{margin:0 0 7px;font-size:15px}
+.quick-proposal-module{border-top:1px solid var(--line);padding:7px 0;display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2.4fr);align-items:center;gap:8px}
+.quick-proposal-module .proposal-check{margin:0;padding:5px 0;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.quick-proposal-module .formgrid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0!important}
+.quick-proposal-module:not(.enabled) .formgrid{display:none}
+.quick-proposal-module input:disabled{opacity:.5}
+#quickDemoProposal input:not([type=checkbox]),#quickDemoProposal select{width:100%}
+@media(max-width:650px){.quick-proposal-module{grid-template-columns:1fr}.quick-proposal-module .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#proposalModal:has(.proposal-small-confirm){position:fixed;inset:0;margin:auto;width:min(440px,92vw);max-width:92vw;height:fit-content!important;min-height:0;max-height:88dvh;padding:22px;border-radius:12px;overflow:auto}
+.proposal-card .catalog-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+#proposalModal[open]:has(#finalContractHeader) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 94vw;
+  max-width: 94vw;
+  height: 92dvh;
+  max-height: 92dvh;
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+#finalContractHeader { flex: none; margin: 0; flex-wrap: wrap; }
+#finalContractHeader h2 { overflow-wrap: anywhere; }
+.final-contract-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
+.final-contract-controls {
+  min-width: 0;
+  overflow: auto;
+  padding: 0 8px 8px 0;
+  overflow-wrap: anywhere;
+}
+.final-contract-controls #proposalError { margin: 8px 0; }
+.final-contract-upload { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.final-contract-upload label { flex-basis: 100%; }
+.final-contract-upload input { min-width: 0; max-width: 100%; }
+
+#proposalModal[open]:has(#finalContractHeader) #proposalFullPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+@media (max-width: 800px) {
+  #proposalModal[open]:has(#finalContractHeader) {
+    height: auto;
+    overflow: auto;
+  }
+  .final-contract-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .final-contract-controls {
+    overflow: visible;
+    padding: 0;
+  }
+  #proposalModal[open]:has(#finalContractHeader) #proposalFullPreview {
+    height: 68dvh;
+  }
+}
+
+dialog#proposalSaveConfirmation {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(400px, 92vw);
+  max-width: 92vw;
+  height: fit-content;
+  max-height: 88dvh;
+  padding: 22px;
+  border-radius: 12px;
+  overflow: auto;
+}
+#proposalSaveConfirmation h2 { margin: 0; }
+#proposalSaveConfirmation .catalog-actions { justify-content: flex-end; flex-wrap: wrap; }
+
+.contracts-view-nav { margin-bottom: 18px; flex-wrap: wrap; }

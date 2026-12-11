@@ -298,7 +298,7 @@ const htmlContent = `<!DOCTYPE html>
     <tbody>
       <tr>
         <td><strong>URL do Webhook</strong></td>
-        <td><code>https://dojpymvpdmuxbcxllwne.supabase.co/functions/v1/comissions-api</code></td>
+        <td><code>https://&lt;projeto&gt;.supabase.co/functions/v1/comissions-crm-webhook</code></td>
       </tr>
       <tr>
         <td><strong>Método HTTP</strong></td>
@@ -310,7 +310,7 @@ const htmlContent = `<!DOCTYPE html>
       </tr>
       <tr>
         <td><strong>Header Obrigatório</strong></td>
-        <td><code>X-Webhook-Secret: quantis_crm_secret_2026</code></td>
+        <td><code>X-Webhook-Secret: &lt;credencial configurada no servidor&gt;</code></td>
       </tr>
       <tr>
         <td><strong>Política de Resposta</strong></td>
@@ -584,7 +584,7 @@ const htmlContent = `<!DOCTYPE html>
       <tr>
         <td><span class="pill pill-red">401 Unauthorized</span></td>
         <td>Header <code>X-Webhook-Secret</code> ausente ou incorreto.</td>
-        <td>Verifique se o token configurado no DataCrazy corresponde a <code>quantis_crm_secret_2026</code>.</td>
+        <td>Verifique a configuração de credencial da conexão no servidor e no CRM de homologação.</td>
       </tr>
       <tr>
         <td><span class="pill pill-amber">400 Bad Request</span></td>

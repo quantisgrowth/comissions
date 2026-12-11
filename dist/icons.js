@@ -1,0 +1,57 @@
+/* Comissions Icons — original monochromatic vectors, 24 × 24 design grid.
+   The reference image informs the visual language, not the individual paths. */
+globalThis.ComissionsIcons=(()=>{
+  const shape={
+    preview:['Visualizar','<path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3.1" fill="currentColor" stroke="none"/>','Ações'],
+    edit:['Editar','<path d="m4 16 12-12 4 4L8 20l-5 1Z"/><path d="m13.5 6.5 4 4M4 16l4 4"/>','Ações'],
+    delete:['Excluir / arquivar','<path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M9 10v7m6-7v7"/>','Ações'],
+    copy:['Duplicar','<path d="M8 3h13v13h-4M3 8h13v13H3Z"/>','Ações'],
+    download:['Baixar / PDF','<path d="M12 3v12M7 10l5 5 5-5M4 16v5h16v-5"/>','Ações'],
+    upload:['Enviar arquivo','<path d="M12 16V3m-5 5 5-5 5 5M4 17v4h16v-4"/>','Ações'],
+    mail:['E-mail','<path d="M3 5h18v14H3Z"/><path d="m3 6 9 7 9-7"/>','Ações'],
+    invite:['Convidar','<path d="M3 5h18v8M3 5v14h11M3 6l9 7 9-7M17 18h6m-3-3v6"/>','Ações'],
+    files:['Documento','<path d="M5 3h10l4 4v14H5ZM15 3v5h4M8 12h8m-8 4h8"/>','Ações'],
+    history:['Histórico','<path d="M4 9a8.5 8.5 0 1 1 .7 8.1M4 3v6h6M12 7v5l4 3"/>','Ações'],
+    restore:['Restaurar','<path d="M4 8a9 9 0 1 1 0 8M4 3v5h5"/>','Ações'],
+    link:['Vincular','<path d="M10 14l4-4m-5 6-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m0 2 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 0)"/>','Ações'],
+    check:['Confirmar','<path d="m4 12 5 5L20 6" stroke-width="2.6"/>','Ações'],
+    cancel:['Cancelar','<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8"/>','Ações'],
+    close:['Fechar','<path d="m5 5 14 14M19 5 5 19"/>','Ações'],
+    plus:['Adicionar','<path d="M12 4v16M4 12h16"/>','Ações'],
+    minus:['Remover','<path d="M4 12h16"/>','Ações'],
+    power:['Ativar / desativar','<path d="M12 2v10M7 5a9 9 0 1 0 10 0"/>','Ações'],
+    search:['Pesquisar','<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>','Ações'],
+    filter:['Filtrar','<path d="M3 4h18l-7 8v7l-4 2v-9Z"/>','Ações'],
+    refresh:['Atualizar','<path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5M4 15a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/>','Ações'],
+    more:['Mais opções','<circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/>','Ações'],
+    menu:['Menu','<path d="M3 5h18M3 12h18M3 19h18"/>','Ações'],
+    external:['Abrir externamente','<path d="M14 3h7v7m0-7-11 11M10 3H3v18h18v-7"/>','Ações'],
+    settings:['Configurações','<path d="M4 5h16M4 12h16M4 19h16"/><path d="M8 2v6m8 1v6M10 16v6" stroke-width="3"/>','Módulos'],
+    dashboard:['Visão geral','<path d="M3 3h8v8H3Zm10 0h8v5h-8ZM3 13h8v8H3Zm10-3h8v11h-8Z" fill="currentColor" stroke="none"/>','Módulos'],
+    calendar:['Agendamentos','<path d="M3 5h18v16H3ZM7 2v6m10-6v6M3 10h18"/><path d="M7 14h4v4H7Z" fill="currentColor" stroke="none"/>','Módulos'],
+    reschedule:['Reagendar','<path d="M3 5h18v16H3ZM7 2v6m10-6v6M3 10h18M7 15h10m-3-3 3 3-3 3"/>','Comercial'],
+    absence:['No-show','<circle cx="8" cy="7" r="3"/><path d="M2 21v-2a6 6 0 0 1 10-4m4-1 5 5m0-5-5 5"/>','Comercial'],
+    loss:['Oportunidade perdida','<path d="m3 5 7 7 4-4 7 8m-6 0h6v-6"/>','Comercial'],
+    users:['Pessoas / acessos','<circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><path d="M3 20v-3a6 6 0 0 1 12 0v3Z" fill="currentColor" stroke="none"/><path d="M16 4a3 3 0 0 1 0 6m1 3a5 5 0 0 1 5 5v2h-4"/>','Módulos'],
+    company:['Empresas','<path d="M4 21V3h11v18m0-12h5v12M2 21h20M8 7h3m-3 4h3m-3 4h3M8 21v-3h3v3"/>','Módulos'],
+    contract:['Contratos','<path d="M5 3h14v18H5ZM8 7h8m-8 4h8m-8 4h4"/><path d="m13 17 2 2 4-4" stroke-width="2.2"/>','Módulos'],
+    receivables:['Recebíveis','<path d="M3 6h18v13H3ZM3 10h18M6 15h5m5 0h2"/>','Módulos'],
+    commission:['Comissões','<circle cx="12" cy="12" r="9"/><path d="m8 16 8-8"/><circle cx="8" cy="8" r="1.4"/><circle cx="16" cy="16" r="1.4"/>','Módulos'],
+    products:['Produtos e regras','<path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5M12 12v10"/>','Módulos'],
+    goals:['Metas','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>','Módulos'],
+    automations:['Automações','<path d="M8 3h8v5h-8ZM2 16h7v5H2Zm13 0h7v5h-7ZM12 8v4H5.5v4m6.5-4h6.5v4"/>','Módulos'],
+    proposal:['Propostas','<path d="M5 3h10l4 4v14H5ZM15 3v5h4M8 11h8m-8 4h5"/><path d="m13 19 3-3 2 2" stroke-width="2"/>','Módulos'],
+    chart:['Indicadores','<path d="M3 21h19M5 18V9h4v9Zm6 0V3h4v15Zm6 0v-6h4v6Z" fill="currentColor" stroke="none"/>','Módulos'],
+    phone:['Telefone','<path d="m5 3 4 1 1 5-3 2a14 14 0 0 0 6 6l2-3 5 1 1 4c-1 3-4 3-7 2C8 19 3 14 2 8 2 5 3 3 5 3Z"/>','Comercial'],
+    clock:['Horário','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>','Comercial'],
+    lock:['Privado / bloqueado','<path d="M7 10V6a5 5 0 0 1 10 0v4"/><rect x="4" y="10" width="16" height="11" rx="1" fill="currentColor" stroke="none"/><circle cx="12" cy="15" r="1.3" fill="white" stroke="none"/>','Segurança'],
+    key:['Chave / senha','<circle cx="7" cy="8" r="4"/><path d="m10 11 10 10m-4-4 3-3m-1 5 3-3"/>','Segurança'],
+    shield:['Permissões','<path d="M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6Z"/><path d="m8 12 3 3 5-6"/>','Segurança'],
+    logout:['Sair','<path d="M11 3H3v18h8M10 12h11m-5-5 5 5-5 5"/>','Segurança'],
+    info:['Informações','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/><path d="M12 10v7"/>','Ações'],
+    warning:['Alerta','<path d="m12 3 10 18H2Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/>','Ações']
+  };
+  const modules={'Visão geral':'dashboard','Demonstrações':'calendar','Empresas':'company','Contratos':'contract','Recebíveis':'receivables','Comissões':'commission','Produtos e regras':'products','Metas':'goals','Automações':'automations','Propostas':'proposal','Usuários e acessos':'users'};
+  function svg(name,size=20){const entry=Object.prototype.hasOwnProperty.call(shape,name)?shape[name]:shape.info;const n=Math.max(12,Math.min(64,Number(size)||20));return `<svg class="cm-icon" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false">${entry[1]}</svg>`;}
+  return Object.freeze({svg,module:name=>modules[name]||'info',catalog:Object.freeze(Object.entries(shape).map(([id,[label,,group]])=>Object.freeze({id,label,group})))});
+})();

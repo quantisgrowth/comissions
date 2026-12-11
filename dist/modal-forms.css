@@ -1,0 +1,459 @@
+/* Form dialogs share viewport sizing and keep their primary actions in reach. */
+:is(#modal, #adminModal, #proposalModal)[open]:where(:has(form :is(input:not([type="hidden"]):not([readonly]), select, textarea)):not(.sale-portal, :has(#proposalEditor, #finalContractHeader, .proposal-scroll-form))) {
+  --modal-padding: clamp(16px, 2vw, 28px);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(var(--modal-width, var(--modal-grid-width, 680px)), calc(100vw - 24px));
+  max-width: 96vw;
+  height: fit-content;
+  max-height: min(94dvh, var(--mobile-available-height, 100dvh));
+  padding: var(--modal-padding);
+  border-radius: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 70px 100px;
+}
+
+:is(#modal, #adminModal, #proposalModal)[open]:where(:has(form :is(.formgrid, .form-grid)):not(.sale-portal, :has(#proposalEditor, #finalContractHeader, .proposal-scroll-form))) {
+  --modal-grid-width: 960px;
+}
+
+#adminModal[open]:has(#tenantForm, #inviteOwnerForm) {
+  --modal-surface: var(--card-bg);
+  --line: var(--border);
+}
+
+:is(#modal, #adminModal, #proposalModal)[open]:not(.sale-portal, :has(#proposalEditor, #finalContractHeader, .proposal-scroll-form))
+  form > :is(.actions, .modal-actions, .contract-editor-footer, .proposal-modal-footer, .catalog-actions:last-child):has(button[type="submit"]) {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-padding, 0px));
+  z-index: 4;
+  background: var(--modal-surface, white);
+  border-top: 1px solid var(--line);
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 801px) {
+  :is(#modal, #adminModal, #proposalModal)[open]:has(form :is(input:not([type="hidden"]):not([readonly]), select, textarea)):not(.sale-portal, :has(#proposalEditor, #finalContractHeader, .proposal-scroll-form))
+    > :is(h2:first-of-type, .proposal-modal-head:first-child),
+  :is(#modal, #proposalModal)[open]:not(:has(#proposalEditor, #finalContractHeader, .proposal-scroll-form))
+    form > :is(.contract-editor-header, .proposal-modal-head):first-child {
+    position: sticky;
+    top: calc(-1 * var(--modal-padding, 0px));
+    z-index: 5;
+    background: var(--modal-surface, white);
+    padding-block: 8px;
+  }
+}
+
+/* The form and document each have their own scroll area. */
+#proposalEditor > .proposal-modal-head,
+#proposalEditor > .proposal-modal-footer {
+  flex: 0 0 auto;
+}
+#proposalEditor .proposal-editor-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#proposalEditor .proposal-preview-pane iframe {
+  min-height: 0;
+}
+
+@media (max-width: 800px) {
+  #proposalEditor .proposal-editor-grid {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #proposalEditor .proposal-editor-fields {
+    overflow: visible;
+  }
+  #proposalEditor .proposal-preview-pane {
+    display: flex;
+    height: 55dvh;
+  }
+}
+
+/* Long proposal forms have one scrolling region between their actions. */
+#proposalModal[open]:has(> .proposal-scroll-form) {
+  --modal-padding: clamp(12px, 2vw, 24px);
+  --modal-height: min(94dvh, var(--mobile-available-height, 100dvh));
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(960px, 96vw);
+  max-width: 96vw;
+  max-height: var(--modal-height);
+  padding: var(--modal-padding);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.proposal-scroll-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(var(--modal-height) - 2 * var(--modal-padding));
+  min-width: 0;
+}
+
+.proposal-scroll-form > .proposal-modal-head { margin-bottom: 10px; }
+
+.proposal-scroll-body {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  padding-inline-end: 8px;
+}
+
+.prepared-contract-body { padding-block: 5px; }
+
+.proposal-scroll-form > .proposal-modal-footer {
+  position: static;
+  margin-top: 8px;
+}
+
+.proposal-scroll-form #proposalError {
+  max-height: 5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  #quickDemoProposal .formgrid { grid-template-columns: minmax(0, 1fr); }
+  .proposal-scroll-form .proposal-modal-footer > .btn { flex: 1 1 auto; }
+}
+
+#proposalModal[open]:has(> #quickDemoProposal) {
+  --modal-height: min(92dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  width: min(1240px, calc(100vw - clamp(24px, 6vw, 96px)));
+}
+
+#quickDemoProposal .quick-proposal-body {
+  align-content: start;
+  align-items: start;
+  gap: 14px;
+}
+
+#quickDemoProposal .quick-proposal-body > .panel {
+  min-width: 0;
+  overflow: visible;
+}
+
+#quickDemoProposal .field { min-width: 0; }
+
+@media (min-width: 900px) {
+  #quickDemoProposal .quick-proposal-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  #quickDemoProposal .quick-proposal-body > .notice {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  #quickDemoProposal .quick-proposal-module {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1240px) {
+  #quickDemoProposal .quick-proposal-body > .panel > .formgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+#quickDemoProposal .quick-plan-fields {
+  display: grid;
+  gap: 10px;
+}
+
+#quickDemoProposal .quick-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+#quickDemoProposal .quick-plan-row > .field { max-width: 100%; }
+
+#quickDemoProposal .quick-plan-fields input:is([name="monthlyDiscount"], [name="setupDiscount"], [name="discountMonths"]) {
+  width: min(100%, 7.5rem);
+}
+
+#quickDemoProposal .quick-plan-fields input[name="planSetup"] {
+  width: min(100%, 11rem);
+}
+
+/* Shared form frame. Only the form body scrolls when space is limited. */
+:is(#modal, #adminModal, #proposalModal)[open]:has(> .modal-form-layout) {
+  --modal-padding: clamp(14px, 2vw, 24px);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(var(--modal-width, var(--modal-grid-width, 540px)), calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  height: fit-content;
+  min-height: 0;
+  max-height: min(94dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  padding: var(--modal-padding);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 6px;
+}
+
+/* Size recurring workflows by their layout and content. */
+#modal[open]:has(#editInvoiceForm, #receiveInvoiceForm, #commissionPaymentForm) {
+  --modal-width: 540px;
+}
+#modal[open]:has(#editCommissionForm, #extraContext, #f_goalMonth, #moduleChecks) {
+  --modal-width: 780px;
+}
+#modal[open]:has(#demoForm, #saleForm, #f_features) {
+  --modal-width: 1040px;
+}
+#modal[open]:has(#demoForm) {
+  width: min(var(--modal-width), calc(100vw - 24px));
+}
+#modal[open]:has(#contractEditor) {
+  --modal-width: 1440px;
+}
+
+#modal[open]:has(> .modal-form-layout) > h2 {
+  position: static;
+  margin: 0;
+  padding: 0;
+}
+#modal[open]:has(> .modal-form-layout) > p {
+  margin: 4px 0 8px;
+}
+#modal[open]:has(#saleForm) > .btn {
+  align-self: flex-start;
+}
+
+.modal-form-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.modal-form-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  padding: 6px 8px;
+}
+
+:is(#modal, #adminModal, #proposalModal)[open] .modal-form-layout > .modal-form-actions {
+  position: static;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-block: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.modal-form-actions > [data-form-feedback] {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+:is(.modal-form-body, .proposal-scroll-body, .proposal-editor-fields) .field {
+  min-width: 0;
+}
+
+:is(.modal-form-body, .proposal-scroll-body, .proposal-editor-fields) input[type="number"] {
+  max-width: min(100%, 12rem);
+}
+
+:is(.modal-form-body, .proposal-scroll-body, .proposal-editor-fields) input[type="date"] {
+  max-width: min(100%, 13rem);
+}
+
+#proposalModal[open]:has(#proposalEditor) {
+  width: min(1500px, calc(100vw - 24px));
+  height: min(94dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  max-height: 94dvh;
+  border-radius: 14px;
+}
+
+@media (max-width: 560px) {
+  :is(#modal, #adminModal, #proposalModal)[open]:has(> .modal-form-layout) {
+    width: calc(100vw - 24px);
+    max-height: min(94dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  }
+}
+
+.modal-form-actions > [role="alert"] {
+  flex: 0 0 100%;
+  margin: 0;
+  max-height: 5em;
+  overflow: auto;
+}
+
+#proposalModal[open]:has(> #proposalFullPreview) {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1500px, calc(100vw - 24px));
+  max-width: 96vw;
+  height: min(92dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#proposalModal[open] > #proposalFullPreview {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  #modal[open]:not(.sale-portal):not(:has(form)) {
+    box-sizing: border-box;
+    width: min(1280px, calc(100vw - 24px));
+    max-width: 96vw;
+    height: auto;
+    max-height: min(94dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+    margin: auto;
+    border-radius: 14px;
+    padding: 12px;
+  }
+}
+
+#modal.settings-modal[open]:has(> .settings-layout) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#modal.settings-modal > .settings-layout {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 8px;
+}
+
+#modal.settings-modal .settings-details form > .actions {
+  bottom: 0;
+}
+
+#invoiceScheduleConfirmation[open] {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(540px, calc(100vw - 24px));
+  height: fit-content;
+  min-height: 0;
+  max-height: calc(var(--mobile-available-height, 100dvh) - 24px);
+  padding: clamp(14px, 2vw, 22px);
+  border-radius: 14px;
+}
+#editInvoiceForm .formgrid { margin-top: 8px; }
+#invoiceScheduleConfirmation .invoice-schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#commissionViewModal[open] {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(700px, calc(100vw - 24px));
+  height: fit-content;
+  min-height: 0;
+  max-height: min(92dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 14px;
+  overflow: auto;
+}
+#commissionViewModal .commission-detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+}
+.commission-edit-operations {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.commission-row-actions { flex-wrap: nowrap; }
+
+#modal .financial-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#modal .financial-fields > .field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#modal .financial-fields > .field > :is(select, input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: auto;
+}
+#modal .financial-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#modal .financial-delete {
+  margin-inline-end: auto;
+  color: #b91c1c;
+}
+
+/* Keep controls within their columns and draw focus inside their borders. */
+:is(#modal, #adminModal, #proposalModal)[open] .modal-form-body
+  .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(#modal, #adminModal, #proposalModal)[open]
+  :is(input, select, textarea):focus-visible {
+  outline-offset: -2px;
+}
+
+dialog#modal.sale-portal[open] {
+  width: min(1440px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: min(94dvh, calc(var(--mobile-available-height, 100dvh) - 24px));
+  padding: clamp(14px, 2vw, 24px);
+  display: flex;
+  overflow: hidden;
+}
+.sale-portal .portal-workspace {
+  flex: 0 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  margin: 0;
+}
+.sale-portal .portal-workspace > :is(div, section) {
+  overflow: visible;
+}
+.sale-portal .portal-actions {
+  position: static;
+}
+
+@media (max-width: 560px) {
+  #modal .financial-fields { grid-template-columns: minmax(0, 1fr); }
+}

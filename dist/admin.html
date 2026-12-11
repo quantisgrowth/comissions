@@ -202,8 +202,9 @@
       color: var(--text-muted);
       margin-bottom: 6px;
     }
-    .field input, .field select {
+    .field input, .field select, .field textarea {
       width: 100%;
+      box-sizing: border-box;
       background: var(--navy);
       border: 1px solid var(--border);
       color: white;
@@ -272,6 +273,49 @@
       gap: 10px;
       margin-top: 24px;
     }
+    dialog:has(#tenantForm[data-edit="true"]) {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      border-radius: 0;
+      box-sizing: border-box;
+      overflow-y: auto;
+      padding: clamp(18px, 4vw, 48px);
+    }
+    #tenantForm[data-edit="true"] { max-width: 1200px; margin: 0 auto; }
+    .tenant-editor-section {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .tenant-editor-section h3 { margin: 0 0 6px; font-size: 16px; }
+    .tenant-editor-section .formgrid { margin-bottom: 0; }
+    .field-help { display: block; font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+    #tenantForm[data-edit="true"] .formgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #tenantForm[data-edit="true"] .modal-actions { position: sticky; bottom: 0; background: var(--card-bg); padding: 16px 0; border-top: 1px solid var(--border); }
+    .metrics { grid-template-columns: repeat(auto-fit,minmax(175px,1fr)); }
+    .tenant-filter { display:flex; gap:16px; flex-wrap:wrap; margin:20px 0; }
+    .tenant-filter .field { flex:1 1 240px; }
+    .panel { overflow-x:auto; }
+    .logo-editor { display:grid; grid-template-columns:minmax(180px,1fr) minmax(240px,1fr); gap:24px; align-items:start; }
+    #tenantLogoPreview { width:100%; max-width:320px; max-height:250px; object-fit:contain; background:#fff; border-radius:8px; padding:8px; }
+    #logoCropControls { margin:12px 0; }
+    #logoCropControls input[type=range] { padding:0; min-height:30px; }
+    #removeLogo { margin-top:12px; }
+    .admin-owner-list { display:grid; gap:10px; margin:16px 0; }
+    .admin-owner { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px; border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
+    .audit-line { display:flex; flex-wrap:wrap; gap:12px; align-items:center; border-bottom:1px solid var(--border); padding:10px 0; }
+    .audit-line small { color:var(--text-muted); }
+    [hidden] { display:none !important; }
+    @media (max-width: 640px) {
+      #tenantForm[data-edit="true"] .formgrid { grid-template-columns: 1fr; }
+      .tenant-editor-section { padding: 14px; }
+      .logo-editor { grid-template-columns:1fr; }
+      #tenantForm[data-edit="true"] .modal-actions { flex-wrap: wrap; }
+    }
 
     /* Login Screen Specific */
     .admin-auth-container {
@@ -323,14 +367,15 @@
     }
     .portal-link:hover { text-decoration: underline; }
   </style>
+<link rel="stylesheet" href="form-controls.css?v=20261210"><link rel="stylesheet" href="modal-forms.css?v=20261211-commission-preview">
 </head>
-<body>
+<body class="admin-page">
 
 <div id="adminRoot"></div>
 
 <dialog id="adminModal"></dialog>
 
-<script src="admin.js"></script>
+<script src="runtime-config.js?v=20261120-environment"></script><script src="modal-forms.js?v=1"></script><script src="admin.js?v=20261211-shared-modals"></script>
 </body>
 </html>
 
