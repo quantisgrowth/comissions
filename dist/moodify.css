@@ -642,3 +642,9 @@ body:has(main > #app) > aside > footer { margin-top: auto; }
   .overview-highlight .overview-symbol { width: 24px; height: 24px; flex-basis: 24px; }
   .overview-highlight { gap: 5px; padding: 8px; }
 }
+
+.sale-module-picker { margin-top: 14px; }
+.sale-module-picker h3 { margin: 0 0 10px; }
+.sale-module-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.sale-module-controls .field { flex: 1 1 200px; min-width: 0; }
+.sale-module-controls select { width: 100%; }
