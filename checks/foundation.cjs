@@ -75,3 +75,31 @@ run("var receiptOnly=structuredClone(unified);receiptOnly.contracts[0].rules={..
 run("var n=structuredClone(receiptOnly);n.commissionPayments['invoice2-seller']='2026-02-01';n.commissionPaymentDetails['invoice2-seller']={payer:'admin',method:'Pix'};var setupSellerPaid=mergeState(receiptOnly,n,admin,profiles)");assert.equal(run("setupSellerPaid.commissionPaymentDetails['invoice2-seller'].amountPaid"),158);assert.throws(()=>run("var n=structuredClone(setupSellerPaid);n.invoices[1].paidAt=null;mergeState(setupSellerPaid,n,admin,profiles)"));
 run("var notReceived=structuredClone(receiptOnly);notReceived.invoices[1].paidAt=null");assert(run("financialRows(notReceived).filter(r=>r.invoice.id==='invoice2').every(r=>!r.released)"));
 console.log('Verified seller and developer setup commissions release on customer receipt without implementation stages, can be paid, and still require the corresponding receipt with paid history protected.');
+
+// Existing receivables honor a previously saved notice, including linked modules.
+run(`
+var cancellationBase=structuredClone(data);
+var mainContract=cancellationBase.contracts[0];
+mainContract.cancellation={noticeDate:'2026-02-01',effectiveEnd:'2026-03-03',total:100};
+cancellationBase.contracts.push({...mainContract,id:2,parentContractId:1,setup:0,cancellation:null});
+cancellationBase.invoices.push(
+ {id:'before-cutoff',company:'one',contractId:1,kind:'fee',fee:2,due:'2026-02-28',amount:100},
+ {id:'on-cutoff',company:'one',contractId:1,kind:'fee',fee:3,due:'2026-03-03',amount:100},
+ {id:'received-after',company:'one',contractId:1,kind:'fee',fee:4,due:'2026-04-30',amount:100,paidAt:'2026-04-30'},
+ {id:'manual-archive',company:'one',contractId:1,kind:'fee',fee:5,due:'2026-05-31',amount:100,archived:true},
+ {id:'module-after',company:'one',contractId:2,kind:'fee',fee:1,due:'2026-04-30',amount:40}
+);
+var reconciled=structuredClone(cancellationBase);
+reconcileContractCancellations(reconciled,'2026-03-02');
+`);
+assert.equal(run("reconciled.contracts[0].status"),'Ativo');
+assert.equal(run("reconciled.invoices.filter(i=>i.cancelledByNotice).map(i=>i.id).join(',')"),'on-cutoff,module-after');
+assert.equal(run("reconcileContractCancellations(reconciled,'2026-03-02')"),false);
+assert.equal(run("reconcileContractCancellations(reconciled,'2026-03-03')"),true);
+assert.equal(run("reconciled.contracts.map(c=>c.status).join(',')"),'Cancelado,Cancelado');
+assert.equal(run("reconciled.contracts[0].cancelledAt"),'2026-03-03');
+assert.equal(run("extendRecurring(cancellationBase).invoices.find(i=>i.id==='on-cutoff').history.at(-1).action"),'archive');
+run("reconciled.contracts[0].status='Ativo';reconciled.contracts[0].cancellation=null;reconcileContractCancellations(reconciled,'2026-03-03')");
+assert.equal(run("reconciled.invoices.filter(i=>i.archived).map(i=>i.id).join(',')"),'manual-archive');
+assert.equal(run("reconciled.contracts[1].status"),'Ativo');
+assert.match(cr("contractTable([{...state.contracts[0],status:'Cancelado',cancelledAt:'2026-03-03'}])"),/<th>Status<\/th>.*Cancelado/);
