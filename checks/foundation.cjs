@@ -103,3 +103,22 @@ run("reconciled.contracts[0].status='Ativo';reconciled.contracts[0].cancellation
 assert.equal(run("reconciled.invoices.filter(i=>i.archived).map(i=>i.id).join(',')"),'manual-archive');
 assert.equal(run("reconciled.contracts[1].status"),'Ativo');
 assert.match(cr("contractTable([{...state.contracts[0],status:'Cancelado',cancelledAt:'2026-03-03'}])"),/<th>Status<\/th>.*Cancelado/);
+
+// Waived invoices stay in the audit trail without a receipt or expected commissions.
+run(`
+var waiverBase=structuredClone(data);
+waiverBase.invoices.push({id:'waiver-invoice',company:'one',contractId:1,kind:'fee',fee:2,amount:100,due:'2026-02-28',paidAt:null});
+var waiverDraft=structuredClone(waiverBase);
+waiverDraft.invoices.at(-1).waiver={reason:'churn',details:' Abono negociado ',by:'forged'};
+var waived=mergeState(waiverBase,waiverDraft,admin,profiles);
+`);
+assert.equal(run('waived.invoices.at(-1).archived'),true);
+assert.equal(run('waived.invoices.at(-1).paidAt'),null);
+assert.equal(run('waived.invoices.at(-1).amount'),100);
+assert.equal(run('waived.invoices.at(-1).waiver.by'),'admin');
+assert.equal(run('waived.invoices.at(-1).waiver.details'),'Abono negociado');
+assert.equal(run("financialRows(waived).some(r=>r.invoice.id==='waiver-invoice')"),false);
+assert.equal(run('waived.invoices.at(-1).history.at(-1).after.waiver.reason'),'churn');
+assert.throws(()=>run("var n=structuredClone(waiverBase);n.invoices.at(-1).waiver={reason:'other',details:' '};mergeState(waiverBase,n,admin,profiles)"),/Descreva/);
+assert.throws(()=>run("var n=structuredClone(waiverBase);n.invoices[0].waiver={reason:'discount',details:''};mergeState(waiverBase,n,admin,profiles)"),/em aberto/);
+assert.throws(()=>run("var n=structuredClone(waived);n.invoices.at(-1).archived=false;mergeState(waived,n,admin,profiles)"),/já foi registrada/);

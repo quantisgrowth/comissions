@@ -47,3 +47,12 @@ export function linkQuantisInvoiceBundle(contracts, bundle) {
   if (!bundle) return;
   for (const index of bundle.modules) contracts[index].parentContractId = contracts[bundle.plan].id;
 }
+
+export const invoiceWaiverReasons=Object.freeze({
+ discount:'Desconto comercial',
+ churn:'Churn / cancelamento',
+ agreement:'Acordo com o cliente',
+ courtesy:'Cortesia comercial',
+ billingCorrection:'Correção de cobrança',
+ other:'Outro'
+});
