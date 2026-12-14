@@ -24,3 +24,26 @@ if(!c.setupWaived)for(const i of existing.filter(i=>i.kind==='setup'&&!i.archive
   return {...quote, estimatedTotal:quote.total, negotiated:values, agreedBalance:balance,
     agreedPenalty, total:agreedPenalty === null ? null : round(balance + agreedPenalty)};
 }
+
+// In Quantis Lift, NF can be sold alone or included in a single plan's implementation.
+function quantisInvoiceBundle(items, getProduct) {
+  const products = items.map(item => getProduct(item.product));
+  const plans = products.flatMap((p, index) => p?.company === 'quantis' && p.catalogKind !== 'module' ? [index] : []);
+  if (plans.length !== 1) return null;
+  const modules = products.flatMap((p, index) => {
+    const name = p?.name?.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return p?.company === 'quantis' && p.catalogKind === 'module' && /^(?:nf(?:s-e|e|-e)?|nota fiscal(?: eletronica)?)$/.test(name) ? [index] : [];
+  });
+  return modules.length ? {plan:plans[0], modules} : null;
+}
+
+function applyQuantisInvoiceBundle(items, getProduct) {
+  const bundle = quantisInvoiceBundle(items, getProduct);
+  return bundle ? items.map((item,index) => bundle.modules.includes(index)
+    ? {...item,setup:0,parts:1,setupWaived:false,setupPaidAt:''} : item) : items;
+}
+
+function linkQuantisInvoiceBundle(contracts, bundle) {
+  if (!bundle) return;
+  for (const index of bundle.modules) contracts[index].parentContractId = contracts[bundle.plan].id;
+}

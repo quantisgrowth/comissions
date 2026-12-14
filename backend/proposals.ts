@@ -1,6 +1,6 @@
 import './proposal-model.js';
 import {billingPolicy,isDate,memberOf,recordEntityHistory,resolveCommercialRule,validateParticipants} from './domain.ts';
-import {contractSnapshot,feeDueDate} from './contract-terms.js';
+import {contractSnapshot,feeDueDate,quantisInvoiceBundle,linkQuantisInvoiceBundle} from './contract-terms.js';
 import {handleTeams} from './teams.ts';
 const Model=(globalThis as any).ProposalModel;
 const DEFAULT_TENANT='00000000-0000-0000-0000-000000000001';
@@ -45,6 +45,7 @@ async function activateFinalContract(db:any,p:any,row:any,sellerId:string,activa
   if(existing.length)return {contractIds:existing.map((c:any)=>c.id),alreadyActivated:true};
   const next=structuredClone(old),year=start.slice(0,4);
   let sequence=1;
+  const bundle=quantisInvoiceBundle(condition.items.map((item:any)=>({product:item.productId})),(id:string)=>old.products.find((p:any)=>p.id===id&&p.company===row.company));
   for(const [index,item] of condition.items.entries()){
    const product=old.products.find((v:any)=>v.id===item.productId&&v.company===row.company&&!v.archived);
    if(!product)throw Error('Vincule os itens aceitos a produtos ativos antes de ativar.');
@@ -58,7 +59,7 @@ async function activateFinalContract(db:any,p:any,row:any,sellerId:string,activa
    let id=Date.now()*1000+next.contracts.length;
    while(next.contracts.some((c:any)=>c.id===id))id++;
    while(next.contracts.some((c:any)=>c.code==='CTR-'+year+'-'+String(sequence).padStart(4,'0')))sequence++;
-   const ownsSetup=index===0&&condition.setup>0;
+   const ownsSetup=index===(bundle?.plan??0)&&condition.setup>0;
    const contract={
     id,code:'CTR-'+year+'-'+String(sequence++).padStart(4,'0'),saleId:row.id,sourceProposalId:row.id,sourceContractVersion:prep.finalVersion,...(row.data.demonstrationId?{sourceDemonstrationId:row.data.demonstrationId}:{}),
     company:row.company,client:terms.legalName,product:product.id,plan:item.name,seller:sellerId,dev:'',partner:'',
@@ -78,6 +79,7 @@ async function activateFinalContract(db:any,p:any,row:any,sellerId:string,activa
    }
    if(ownsSetup)setup.forEach((part:any,i:number)=>next.invoices.push({id:crypto.randomUUID(),company:row.company,contractId:id,kind:'setup',fee:0,part:i+1,amount:part.amount,due:part.due,paidAt:null}));
   }
+  linkQuantisInvoiceBundle(next.contracts.slice(old.contracts.length),bundle);
   const result=await db.from('cm_state').update({data:recordEntityHistory(old,next,p),version:current.version+1,updated_at:new Date().toISOString()})
    .eq('id',1).eq('version',current.version).select('version').maybeSingle();
   if(result.error)throw result.error;
