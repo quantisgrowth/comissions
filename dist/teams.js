@@ -68,6 +68,7 @@ function getCustomProductRule(productId, sellerId, companyId) {
   if (!sellerTeams.length) return null;
 
   const base={...zeroRules,...product(productId)?.rules};
+  base.partner ??= 0;
   const eligible=sellerTeams.filter(t=>{const links=teamsData.teamProducts.filter(tp=>tp.team_id===t.id);return !links.length||links.some(tp=>tp.product_id===productId);});
   if(!eligible.length)return {...base,commercialConflict:'Item não autorizado para o time comercial do vendedor.'};
   const policies=eligible.map(t=>{const m=teamsData.members.find(m=>m.profile_id===sellerId&&m.active&&m.team_id===t.id),matches=teamsData.rules.filter(r=>r.team_id===t.id&&r.product_id===productId&&r.role_target===m.commercial_role);if(matches.length>1)return {...base,commercialConflict:'Regras duplicadas para o mesmo papel.'};const match=matches[0];return match?{...base,first:Number(match.first_fee_percent),next:Number(match.next_fee_percent),setup:Number(match.setup_percent),months:Number(match.months)}:base;});

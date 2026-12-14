@@ -10,7 +10,7 @@ function moduleLabel(m){if(m==='Empresas')return 'Unidades';return !canManage()?
 function canSell(){return accessibleModules().includes('Contratos')&&(canManage()||['Vendedor','Colaborador'].includes(user().role));}
 const money=n=>currencyFormat.format(n),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultRules={first:0,next:0,setup:0,devFirst:0,devSetup:0,partner:0,months:6};
-const zeroRules={first:0,next:0,setup:0,devFirst:0,devSetup:0,months:6};
+const zeroRules={first:0,next:0,setup:0,devFirst:0,devSetup:0,partner:0,months:6};
 const initial={"companies": [{"id": "quantis", "name": "Empresa Alfa"}, {"id": "frotlog", "name": "Empresa Beta"}, {"id": "lb", "name": "Empresa Gama"}], "products": [], "users": [{"id": "admin", "name": "Administrador", "email": "", "role": "Administrador", "all": true, "companies": [], "active": true}], "contracts": []};
 let state=structuredClone(initial);
 function contractProductName(c){return c.plan||product(c.product)?.name||'';}
